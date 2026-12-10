@@ -63,19 +63,28 @@ button:disabled{opacity:.5;cursor:default}
 .seg button[aria-pressed=true]{background:var(--ink);color:#1b1630;border-color:var(--ink)}
 h2{font:700 20px/1.3 var(--serif);margin:0 0 10px}
 ol{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
-li{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:10px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line)}
+li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;border-bottom:1px solid var(--line);padding:4px 0}
+li .row{flex:1 1 260px;display:grid;grid-template-columns:28px minmax(0,1fr) 28px;gap:10px;align-items:center;text-align:left;border:0;border-radius:10px;padding:10px 6px;min-height:56px;background:transparent}
+li .row:hover{background:#ffffff0d}
 li .no{color:var(--dim);font-size:13px;text-align:right}
+li .nm{font-size:16px}
 li .nm small{display:block;color:var(--dim);font-size:13px}
-li.cur{background:#ffffff0d}
+li .pl{color:var(--gold);opacity:.55;font-size:14px;text-align:center}
+li.cur .row{background:#e7a92f1f}
 li.cur .nm{color:var(--gold2)}
-li.st .no::before{content:"▶ ";color:var(--gold)}
-li button{min-height:40px;padding:0 14px;font-size:14px}
+li.cur .pl{opacity:1}
+li .ctl button{min-height:36px;padding:0 10px;font-size:13px}
+.presets button[aria-pressed=true]{background:var(--ink);color:#1b1630;border-color:var(--ink)}
+h2 small{font:400 13px var(--sans);color:var(--dim);margin-left:8px}
+.play .ic{min-width:52px;padding:0;font-size:18px}
+.capm{margin:0 0 24px}
 li input{font:inherit;font-size:16px;width:76px;min-height:40px;border-radius:10px;border:1px solid var(--gold);background:#0f1328;color:var(--ink);padding:0 10px}
 .presets{display:flex;gap:4px}
 .presets button{min-height:36px;padding:0 10px;font-size:13px}
-.ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;justify-content:flex-end}
+.ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:0 6px 8px 44px}
 [hidden]{display:none!important}
-@media(max-width:600px){.stage{grid-template-columns:1fr}.ring{width:min(190px,60vw);margin:0 auto}li{grid-template-columns:22px minmax(0,1fr)}.ctl{grid-column:2;justify-content:flex-start}}
+#transport{position:sticky;bottom:0;z-index:5;justify-content:center;background:linear-gradient(#151a3300,#151a33 35%);padding:18px 0 calc(12px + env(safe-area-inset-bottom));margin:0}
+@media(max-width:600px){.stage{grid-template-columns:1fr}.ring{width:min(190px,60vw);margin:0 auto}}
 @media(prefers-reduced-motion:reduce){.cap{transition:none}}
 </style>
 </head>
@@ -104,14 +113,16 @@ li input{font:inherit;font-size:16px;width:76px;min-height:40px;border-radius:10
         <div class="bar"><b id="bar"></b></div>
       </div>
     </div>
-    <div class="play">
-      <button class="main" id="go" disabled>載入中…</button>
-      <button id="stop" disabled>停止</button>
-      <div class="seg" id="capmode"><button data-v="on" aria-pressed="true">逐字上色</button><button data-v="off" aria-pressed="false">只顯示文字</button></div>
-    </div>
-    <h2>順序</h2>
+    <div class="seg capm" id="capmode"><button data-v="on" aria-pressed="true">逐字上色</button><button data-v="off" aria-pressed="false">只顯示文字</button></div>
+    <h2>順序 <small>點任一段即從該段開始播放</small></h2>
     <ol id="outline"></ol>
-    <p class="hint">持咒段落：錄音中的最後一遍帶有結尾，永遠放在最後；其餘各遍依序重複。字幕時間為自動對齊。iPhone 請關閉靜音開關。</p>
+    <p class="hint">鍵盤：空白鍵暫停／繼續，← → 上一段／下一段。持咒段落：錄音中的最後一遍帶有結尾，永遠放在最後；其餘各遍依序重複。字幕時間為自動對齊。iPhone 請關閉靜音開關。</p>
+    <div class="play" id="transport">
+      <button class="ic" id="prev" disabled aria-label="上一段" title="上一段"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="3" y="4" width="2.5" height="12"/><path d="M17 4v12L7 10z"/></svg></button>
+      <button class="main" id="go" disabled>載入中…</button>
+      <button class="ic" id="next" disabled aria-label="下一段" title="下一段"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="14.5" y="4" width="2.5" height="12"/><path d="M3 4v12l10-6z"/></svg></button>
+      <button class="ic" id="stop" disabled aria-label="停止" title="停止"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="5" y="5" width="10" height="10" rx="1"/></svg></button>
+    </div>
   </section>
 </main>
 <script src="app.js"></script>

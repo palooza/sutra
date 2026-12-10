@@ -41,12 +41,13 @@ const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;'
 function loadS() { try { return Object.assign({ startAt: 0, caps: true, counts: {} }, JSON.parse(localStorage.getItem('paw:' + PID) || '{}')) } catch (e) { return { startAt: 0, caps: true, counts: {} } } }
 function save() { try { localStorage.setItem('paw:' + PID, JSON.stringify(S)) } catch (e) {} }
 
+// on = number of beads lit (the current chant counts as lit)
 function beads(on, total) {
-  const k = Math.max(1, Math.min(total, 108)), R = 86, lit = total <= 108 ? on : on / total * 108;
+  const k = Math.max(1, Math.min(total, 108)), R = 86, lit = total <= 108 ? on : Math.ceil(on / total * 108);
   let s = '';
   for (let i = 0; i < k; i++) {
-    const a = -Math.PI / 2 + i * 2 * Math.PI / k, x = 100 + R * Math.cos(a), y = 100 + R * Math.sin(a), r = k > 60 ? 3.2 : k > 25 ? 4.6 : 6.5, f = i < Math.floor(lit);
-    s += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${r}" fill="${f ? '#f6cf6b' : '#ffffff22'}" stroke="${f ? '#b9781a' : '#ffffff33'}"/>`;
+    const a = -Math.PI / 2 + i * 2 * Math.PI / k, x = 100 + R * Math.cos(a), y = 100 + R * Math.sin(a), r0 = k > 60 ? 3.2 : k > 25 ? 4.6 : 6.5, f = i < lit, now = i === lit - 1;
+    s += `<circle cx="${x.toFixed(1)}" cy="${y.toFixed(1)}" r="${now ? r0 * 1.35 : r0}" fill="${now ? '#fff0b8' : f ? '#f6cf6b' : '#ffffff22'}" stroke="${f ? '#b9781a' : '#ffffff33'}"/>`;
   }
   $('beads').innerHTML = s + `<circle cx="100" cy="${100 - R - 11}" r="5" fill="#b4231b"/>`;
 }
@@ -63,7 +64,7 @@ function lines(text) {
 }
 function capHTML(text) {
   let i = 0;
-  return lines(text).map((l, li) => `<span class="ln" data-l="${li}">` + [...l].map(ch => ch === ' ' ? '<i></i>' : PUN.includes(ch) ? `<b class="pu">${ch}</b>` : `<span data-i="${i++}">${esc(ch)}</span>`).join('') + '</span>').join('');
+  return lines(text).map((l, li) => `<span class="ln" data-l="${li}">` + (l.match(/[A-Za-z]+|[\s\S]/gu) || []).map(ch => ch === ' ' ? '<i></i>' : PUN.includes(ch) ? `<b class="pu">${ch}</b>` : `<span data-i="${i++}">${esc(ch)}</span>`).join('') + '</span>').join('');
 }
 function paint(sec, T, tb, end, key) {
   const cap = $('cap');
@@ -85,15 +86,15 @@ function paint(sec, T, tb, end, key) {
 const countOf = s => S.counts[s.id] || s.count;
 const fmt = d => `${Math.floor(d / 60)}:${String(Math.round(d % 60)).padStart(2, '0')}`;
 function outline() {
-  $('outline').innerHTML = M.sections.map((s, i) => `<li data-i="${i}" class="${i === S.startAt ? 'st' : ''}"><span class="no">${i + 1}</span>
-    <span class="nm">${esc(s.label)}<small>${s.kind === 'chant' ? `錄音 ${s.count} 遍` : fmt(s.end - s.start)}</small></span>
-    <span class="ctl">${s.kind === 'chant' ? `<span class="presets">${[7, 21, 108].map(n => `<button data-p="${n}" data-c="${s.id}">${n}</button>`).join('')}</span><input type="number" inputmode="numeric" min="1" max="1080" value="${countOf(s)}" data-c="${s.id}" aria-label="${esc(s.label)}次數"> 遍` : ''}
-    <button data-s="${i}">${i === S.startAt ? '起點' : '從此開始'}</button></span></li>`).join('');
+  $('outline').innerHTML = M.sections.map((s, i) => `<li data-i="${i}">
+    <button class="row" data-s="${i}" aria-label="從「${esc(s.label)}」開始播放"><span class="no">${i + 1}</span>
+    <span class="nm">${esc(s.label)}<small>${s.kind === 'chant' ? `錄音 ${s.count} 遍・本次 ${countOf(s)} 遍` : fmt(s.end - s.start)}</small></span><span class="pl">▶</span></button>
+    ${s.kind === 'chant' ? `<span class="ctl"><span class="presets">${[7, 21, 108].map(n => `<button data-p="${n}" data-c="${s.id}" aria-pressed="${countOf(s) === n}">${n}</button>`).join('')}</span><input type="number" inputmode="numeric" min="1" max="1080" value="${countOf(s)}" data-c="${s.id}" aria-label="${esc(s.label)}次數"> 遍</span>` : ''}</li>`).join('');
 }
-function buildRuns() {
+function buildRuns(start) {
   const items = [];
-  M.sections.slice(S.startAt).forEach((s, k) => {
-    const si = S.startAt + k;
+  M.sections.slice(start).forEach((s, k) => {
+    const si = start + k;
     if (s.kind === 'prayer') { items.push({ si, f: s.file, from: s.start, to: s.end, T: s.timing }); return }
     const K = s.cuts.length, N = countOf(s);
     for (let n = 1; n <= N; n++) {
@@ -111,8 +112,8 @@ function buildRuns() {
   }
   return runs;
 }
-function schedule() {
-  const runs = buildRuns(); let t = ctx.currentTime + 0.15; tl = []; nodes = [];
+function schedule(start) {
+  const runs = buildRuns(start); let t = ctx.currentTime + 0.15; tl = []; nodes = [];
   runs.forEach((r, k) => {
     const d = r.to - r.from, src = ctx.createBufferSource(), g = ctx.createGain();
     src.buffer = bufs[r.f]; src.connect(g).connect(ctx.destination);
@@ -127,6 +128,7 @@ function schedule() {
 }
 function frame() {
   const now = ctx.currentTime;
+  if (state === 'pause') { raf = requestAnimationFrame(frame); return }
   if (now >= tEnd) { finish(); return }
   let cur = null; for (const e of tl) { if (e.at <= now) cur = e; else break }
   if (cur) {
@@ -136,11 +138,11 @@ function frame() {
     if (s.kind === 'chant') {
       $('rec').textContent = `錄音第 ${cur.rec + 1} 遍${cur.rec === s.cuts.length - 1 && s.cuts.length > 1 ? '（結尾）' : ''}`;
       $('cnt').textContent = cur.n; $('of').textContent = `/ ${cur.N} 遍`;
-      beads(cur.n - 1 + Math.min(1, (tb - cur.from) / (cur.to - cur.from)), cur.N);
+      beads(cur.n, cur.N);
       paint(s, cur.T, tb, cur.to, s.id + ':' + cur.n);
     } else {
       $('rec').textContent = ''; $('cnt').textContent = cur.si + 1; $('of').textContent = `/ ${M.sections.length} 段`;
-      beads(cur.si + (tb - s.start) / (s.end - s.start), M.sections.length);
+      beads(cur.si + 1, M.sections.length);
       paint(s, cur.T, tb, s.end, s.id);
     }
     $('bar').style.width = Math.min(100, (tb - cur.from) / (cur.to - cur.from) * 100).toFixed(1) + '%';
@@ -149,19 +151,59 @@ function frame() {
 }
 function stopAll() { for (const n of nodes) { try { n.stop() } catch (e) {} } nodes = []; cancelAnimationFrame(raf); if (ctx && ctx.state === 'running') ctx.suspend() }
 function idleView() {
-  const s = M.sections[S.startAt];
-  $('sec').textContent = '起點：' + s.label; $('rec').textContent = ''; $('cnt').textContent = '—'; $('of').textContent = '準備'; $('bar').style.width = '0';
+  const s = M.sections[0];
+  $('sec').textContent = s.label; $('rec').textContent = ''; $('cnt').textContent = '—'; $('of').textContent = '準備'; $('bar').style.width = '0';
   lastKey = ''; $('cap').innerHTML = capHTML(s.text); $('cap').style.transform = 'translateY(0)'; beads(0, M.sections.length);
   for (const li of $('outline').children) li.classList.remove('cur');
+  setBtns();
 }
-function finish() { stopAll(); state = 'idle'; $('go').textContent = '開始'; $('stop').disabled = true; $('sec').textContent = '圓滿'; $('bar').style.width = '100%'; $('cnt').textContent = '圓滿'; $('of').textContent = ''; beads(1, 1) }
+function setBtns() {
+  const ready = !!Object.keys(bufs).length;
+  $('go').disabled = !ready;
+  $('go').innerHTML = !ready ? $('go').innerHTML : state === 'play' ? '❚❚ 暫停' : state === 'pause' ? '▶ 繼續' : '▶ 開始';
+  $('stop').disabled = state === 'idle'; $('prev').disabled = !ready; $('next').disabled = !ready;
+}
+function finish() { stopAll(); state = 'idle'; setBtns(); $('sec').textContent = '圓滿'; $('rec').textContent = ''; $('bar').style.width = '100%'; $('cnt').textContent = '圓滿'; $('of').textContent = ''; beads(1, 1); for (const li of $('outline').children) li.classList.remove('cur') }
+function curSection() {
+  if (state === 'idle' || !tl.length) return -1;
+  const now = ctx.currentTime; let cur = tl[0];
+  for (const e of tl) { if (e.at <= now) cur = e; else break }
+  return cur;
+}
+async function playFrom(si) {
+  if (!Object.keys(bufs).length) return;
+  si = Math.max(0, Math.min(M.sections.length - 1, si));
+  stopAll();
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}
+  await ctx.resume(); schedule(si); state = 'play'; lastKey = ''; setBtns(); frame();
+  if ('mediaSession' in navigator) {
+    navigator.mediaSession.metadata = new MediaMetadata({ title: M.title, artist: '蘭老師', artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] });
+    try {
+      navigator.mediaSession.setActionHandler('play', () => { if (state === 'pause') go() });
+      navigator.mediaSession.setActionHandler('pause', () => { if (state === 'play') go() });
+      navigator.mediaSession.setActionHandler('previoustrack', prev);
+      navigator.mediaSession.setActionHandler('nexttrack', next);
+    } catch (e) {}
+  }
+}
 async function go() {
-  if (state === 'idle') {
-    try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}
-    await ctx.resume(); schedule(); state = 'play'; $('go').textContent = '暫停'; $('stop').disabled = false; frame();
-    if ('mediaSession' in navigator) navigator.mediaSession.metadata = new MediaMetadata({ title: M.title, artist: '蘭老師', artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] });
-  } else if (state === 'play') { await ctx.suspend(); state = 'pause'; $('go').textContent = '繼續' }
-  else { await ctx.resume(); state = 'play'; $('go').textContent = '暫停' }
+  if (state === 'idle') return playFrom(0);
+  if (state === 'play') { await ctx.suspend(); state = 'pause' }
+  else { await ctx.resume(); state = 'play' }
+  setBtns();
+}
+function prev() {
+  const c = curSection();
+  if (c === -1) return playFrom(0);
+  // within the first 3 s of a section: go to the previous one; otherwise restart this one
+  const first = tl.find(e => e.si === c.si);
+  playFrom(ctx.currentTime - first.at < 3 ? c.si - 1 : c.si);
+}
+function next() {
+  const c = curSection();
+  if (c === -1) return playFrom(1);
+  if (c.si + 1 >= M.sections.length) return finish();
+  playFrom(c.si + 1);
 }
 function ui() {
   outline(); $('cap').classList.toggle('off', !S.caps);
@@ -178,10 +220,9 @@ async function fetchBuf(url) {
 async function player(id) {
   stopAll(); state = 'idle';
   $('home').hidden = true; $('player').hidden = false; window.scrollTo(0, 0);
-  $('go').disabled = true; $('go').textContent = '載入中…'; $('stop').disabled = true;
+  bufs = {}; $('go').disabled = true; $('go').textContent = '載入中…'; $('stop').disabled = true; $('prev').disabled = true; $('next').disabled = true;
   PID = id; S = loadS();
   M = await (await fetch(`data/${id}/manifest.json`)).json();
-  if (S.startAt >= M.sections.length) S.startAt = 0;
   $('ptitle').textContent = M.title; $('psub').textContent = M.subtitle || ''; document.title = M.title;
   ui(); idleView();
   ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
@@ -191,7 +232,7 @@ async function player(id) {
     if (PID !== id) return;
     bufs[k] = await new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no));
   }
-  $('go').disabled = false; $('go').textContent = '開始';
+  setBtns();
 }
 function route() {
   const id = location.hash.slice(1);
@@ -199,13 +240,19 @@ function route() {
 }
 $('back').onclick = () => { location.hash = '' };
 $('go').onclick = go;
-$('stop').onclick = () => { stopAll(); state = 'idle'; $('go').textContent = '開始'; $('stop').disabled = true; idleView() };
+$('prev').onclick = prev;
+$('next').onclick = next;
+$('stop').onclick = () => { stopAll(); state = 'idle'; idleView() };
 $('outline').onclick = e => {
-  const b = e.target.closest('button'); if (!b || state !== 'idle') return;
-  if (b.dataset.s) { S.startAt = +b.dataset.s; ui(); idleView() }
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.s) { playFrom(+b.dataset.s); scrollTo({ top: 0, behavior: 'smooth' }) }
   else if (b.dataset.p) { S.counts[b.dataset.c] = +b.dataset.p; ui() }
 };
-$('outline').onchange = e => { const id = e.target.dataset.c; if (id && state === 'idle') { S.counts[id] = Math.max(1, Math.min(1080, Math.round(+e.target.value || 1))); ui() } };
+$('outline').onchange = e => { const id = e.target.dataset.c; if (id) { S.counts[id] = Math.max(1, Math.min(1080, Math.round(+e.target.value || 1))); ui() } };
+addEventListener('keydown', e => {
+  if ($('player').hidden || e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') { e.preventDefault(); go() } else if (e.key === 'ArrowLeft') prev(); else if (e.key === 'ArrowRight') next();
+});
 $('capmode').onclick = e => { const v = e.target.dataset.v; if (v) { S.caps = v === 'on'; ui() } };
 addEventListener('hashchange', route);
 route();
