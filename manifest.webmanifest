@@ -1,0 +1,16 @@
+{
+  "name": "蘭老師儀軌",
+  "short_name": "蘭老師儀軌",
+  "description": "蘭老師的咒語與儀軌練習：祈請文、持咒次數、逐字字幕，可離線使用。",
+  "lang": "zh-Hant",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#151a33",
+  "theme_color": "#151a33",
+  "icons": [
+    {"src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png"},
+    {"src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png"},
+    {"src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable"}
+  ]
+}
