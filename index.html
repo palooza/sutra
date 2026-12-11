@@ -251,7 +251,7 @@ li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
     <p class="sub">咒語與儀軌練習・可離線使用</p>
     <div class="pane" id="p-fav" hidden>
       <ol class="lib" id="favs"></ol>
-      <p class="empty" id="favEmpty">還沒有常用的練習。到「全部」點 ☆ 加入。</p>
+      <p class="empty" id="favEmpty">還沒有常用的練習。到「練習」點 ☆ 加入。</p>
       <p class="tiny" id="favHint">按住 ≡ 拖動可調整順序。</p>
     </div>
     <div class="pane" id="p-all" hidden>
@@ -300,7 +300,7 @@ li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
       <span class="seg" id="rmode"><button data-m="guide" aria-pressed="true">引導閱讀</button><button data-m="plain" aria-pressed="false">自行閱讀</button></span>
       <label class="spd" id="rspdw">速度<input type="range" id="rspeed" min="60" max="360" step="10"><output id="rspd"></output></label>
     </div>
-    <p class="tiny" id="rhint">引導閱讀會依速度逐字上色並自動捲動；遇到「觀想」或提示會停下，持咒 × N 會出現計數器。點任一行可從那裡開始。</p>
+    <p class="tiny" id="rhint">引導閱讀會依速度逐字上色並自動捲動；遇到「觀想」或提示會停下，少於 7 遍的咒照遍數重複，7 遍以上會出現計數器。點任一行可從那裡開始。</p>
     <div id="rdoc"></div>
     <div id="rret" hidden><button class="main" id="rretb">完成，回到儀軌 ›</button></div>
     <div class="play" id="rtrans">

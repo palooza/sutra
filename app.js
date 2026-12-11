@@ -801,7 +801,7 @@ function rmark() { // paint progress: everything before (si, li, ci) is done
   const sec = rsecEl(R.si); if (!sec) return;
   sec.classList.add('cur');
   const s = rsecs()[R.si];
-  sec.querySelector('.rep').textContent = s.kind === 'prayer' && s.count > 1 ? `第 ${R.rep} / ${s.count} 遍` : '';
+  sec.querySelector('.rep').textContent = s.count > 1 && (s.kind === 'prayer' || s.count < 7) ? `第 ${R.rep} / ${s.count} 遍` : '';
   const ls = rlines(R.si), l = ls[R.li]; if (!l) return;
   l.classList.add('on');
   for (let i = 0; i < R.li; i++) ls[i].querySelectorAll('span').forEach(e => e.classList.add('d'));
@@ -838,7 +838,7 @@ function rstep() { // advance one character
   if (s.kind === 'note') { // stop at notes (觀想, 提示) so the reader can take their time
     R.li = 0; R.ci = 0; rmark(); rscroll(rsecEl(R.si)); R.paused = R.si; rpause(); $('rgo').textContent = '▶ 繼續'; return;
   }
-  if (s.kind === 'chant' && s.count > 1 && !R.li && !R.ci) { rcounter(); return }
+  if (s.kind === 'chant' && s.count >= 7 && !R.li && !R.ci) { rcounter(); return } // fewer than 7: just read it N times
   const ls = rlines(R.si), l = ls[R.li];
   if (!l) { rsecEnd(); return }
   const cs = [...l.querySelectorAll('span')];
@@ -853,7 +853,7 @@ function rstep() { // advance one character
 }
 function rsecEnd() {
   const s = rsecs()[R.si];
-  if (s.kind === 'prayer' && s.count > 1 && R.rep < s.count) { R.rep++; R.li = 0; R.ci = 0; rmark(); R.timer = setTimeout(rstep, 900); return }
+  if (s.kind !== 'note' && s.count > 1 && s.count < (s.kind === 'chant' ? 7 : Infinity) && R.rep < s.count) { R.rep++; R.li = 0; R.ci = 0; rmark(); R.timer = setTimeout(rstep, 900); return }
   rnextSec();
 }
 function rnextSec() { R.si++; R.li = 0; R.ci = 0; R.rep = 1; R.cnt = 0; rmark(); if (R.si >= rsecs().length) { rdone(); return } if (R.on) R.timer = setTimeout(rstep, 700); else rbtns() }
@@ -904,7 +904,7 @@ function rmodeUI() {
   for (const b of $('rmode').children) b.setAttribute('aria-pressed', String(b.dataset.m === G.rmode));
   const g = G.rmode === 'guide';
   $('rdoc').className = G.rmode; $('rtrans').hidden = !g; $('rspdw').hidden = !g;
-  $('rhint').textContent = g ? '依速度逐字上色並自動捲動；遇到「觀想」或提示會停下，持咒 × N 會出現計數器（點螢幕任意處計數）。點任一行可從那裡開始。' : '自行捲動閱讀。需要持咒多遍的地方有計數按鈕，點一下加一遍。';
+  $('rhint').textContent = g ? '依速度逐字上色並自動捲動；遇到「觀想」或提示會停下，少於 7 遍的咒會照遍數重複上色，7 遍以上會出現計數器（點螢幕任意處計數）。點任一行可從那裡開始。' : '自行捲動閱讀。需要持咒多遍的地方有計數按鈕，點一下加一遍。';
   $('rspeed').value = G.rspeed; $('rspd').textContent = G.rspeed + ' 字/分';
 }
 $('rmode').onclick = e => { const b = e.target.closest('button'); if (!b) return; G.rmode = b.dataset.m; saveG(); if (G.rmode !== 'guide') rpause(); rmodeUI(); if (G.rmode === 'guide') rmark() };
