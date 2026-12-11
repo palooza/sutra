@@ -17,7 +17,7 @@
   {"id": "daguangming", "title": "大光明灌頂咒", "subtitle": "祈請毗盧遮那佛・灌頂咒", "files": ["manifest.json", "audio.mp3"]},
   {"id": "baisangai-xin", "title": "大白傘蓋佛母心咒", "subtitle": "祈請・心咒", "files": ["manifest.json", "audio.mp3"]},
   {"id": "dari", "title": "大日如來", "subtitle": "祈請・大日如來咒", "files": ["manifest.json", "audio.mp3"]},
-  {"id": "chaodu-huixiang", "title": "超度・迴向", "subtitle": "迴向", "files": ["manifest.json", "audio.mp3"]},
+  {"id": "chaodu-huixiang", "title": "超度・心經・迴向", "subtitle": "心經・迴向", "files": ["manifest.json", "audio.mp3"]},
   {"id": "longwang-shizi", "title": "龍王食子甘露乳流", "subtitle": "閱讀・持咒計數", "kind": "text", "files": ["manifest.json"]},
   {"id": "longwang-tancheng", "title": "龍王壇城儀軌", "subtitle": "閱讀・持咒計數", "kind": "text", "files": ["manifest.json"]}
 ]
