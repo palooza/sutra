@@ -3,7 +3,9 @@
   {"id": "dabai-sangai", "title": "大白傘蓋佛母回遮法", "cat": "修法", "subtitle": "整套儀軌・十一段", "files": ["manifest.json", "audio.mp3"], "img": "baisangai"},
   {"id": "molizhi", "title": "摩利支天法", "cat": "修法", "subtitle": "祈請・讚偈・祈願・心咒", "files": ["manifest.json", "audio.mp3"], "img": "molizhi"},
   {"id": "longwang", "title": "龍王法", "cat": "修法", "subtitle": "祈請・龍王咒・龍歌", "files": ["manifest.json", "audio.mp3"], "img": "longwang"},
-  {"id": "weisang", "title": "煨桑儀軌（前半）", "cat": "修法", "subtitle": "發願・皈依・四無量心・桑供文", "files": ["manifest.json", "audio.mp3"], "img": "lianshi-shu"},
+  {"id": "weisang", "title": "煨桑儀軌", "cat": "修法", "subtitle": "發願・桑供・觀想・迴向", "files": ["manifest.json", "audio.mp3"], "img": "lianshi-shu"},
+  {"id": "lianshi-qiju", "title": "蓮師七句・除惡緣", "cat": "修法", "subtitle": "七句祈禱文・除惡緣・蓮師心咒", "files": ["manifest.json", "audio.mp3"], "img": "lianshi"},
+  {"id": "qianchu-huixiang", "title": "迴向文", "cat": "修法", "subtitle": "迴向文・迴向偈・迴向", "files": ["manifest.json", "audio.mp3"], "img": "amituo"},
   {"id": "chaodu-kaishi", "title": "超度・開示", "cat": "超度", "subtitle": "放下・從夢中醒來", "files": ["manifest.json", "audio.mp3"], "img": "shijia"},
   {"id": "chaodu-chanhui", "title": "懺悔・皈依", "cat": "超度", "subtitle": "懺悔偈・禮佛懺悔・皈依咒", "files": ["manifest.json", "audio.mp3"], "img": "35fo"},
   {"id": "jingang-saduo", "title": "金剛薩埵", "cat": "心咒", "subtitle": "祈請・百字明・心咒", "files": ["manifest.json", "audio.mp3"], "img": "jingang-saduo"},
@@ -19,5 +21,6 @@
   {"id": "dari", "title": "大日如來", "cat": "心咒", "subtitle": "祈請・大日如來咒", "files": ["manifest.json", "audio.mp3"], "img": "dari"},
   {"id": "chaodu-huixiang", "title": "超度・心經・迴向", "cat": "超度", "subtitle": "心經・迴向", "files": ["manifest.json", "audio.mp3"], "img": "boruo"},
   {"id": "longwang-shizi", "title": "龍王食子甘露乳流", "subtitle": "閱讀・持咒計數", "kind": "text", "files": ["manifest.json"], "img": "longwang"},
-  {"id": "longwang-tancheng", "title": "龍王壇城儀軌", "subtitle": "閱讀・持咒計數", "kind": "text", "files": ["manifest.json"], "img": "longwang"}
+  {"id": "longwang-tancheng", "title": "龍王壇城儀軌", "subtitle": "閱讀・持咒計數", "kind": "text", "files": ["manifest.json"], "img": "longwang"},
+  {"id": "yanmo-zan", "title": "閻摩護法王內修讚文", "subtitle": "閱讀", "kind": "text", "files": ["manifest.json"], "img": "wenshu"}
 ]

@@ -56,6 +56,8 @@ Chant playback rule: the last recorded repetition usually ends with a long closi
 
 Text-only practice (`kind: "text"`): sections are `{id, kind: prayer|chant|note, label, text, count}` with no timings. Generate them with `tools/build_reading.py` from `texts/rituals/*.txt` blocks headed `# prayer: label × N`, `# chant: label × N`, `# note: label`. A chant without `× N` defaults to 3.
 
+Partly recorded practice: an audio manifest may also hold text-only sections (`{id, kind, label, text, count}` with no `file`). The player turns each run of them into one reading step: a run of notes only (提示, 觀想) is shown in the player with a 繼續播放 button; any other run opens in the reader as `#<id>~<first>-<last>` (section indexes) and returns to the player when done. Fill them in from the full ritual text with `python3 tools/merge_text.py <id> texts/rituals/<file>.txt`: blocks whose label matches a recorded section keep the recording, the rest are inserted in order as text-only sections.
+
 ## User settings
 
 One `localStorage` record, `paw:settings` (`v: 2`): script (繁/简), caption mode, current tab, favourites and order, per-practice counts (`counts[practice][section]`, stored only when different from the default), user rituals (`seqs[]`, ids start with `u`; counts under `counts['seq:<id>']`), reading mode and speed, keep-screen-on. Unknown practice ids are pruned on load. Changing a practice's id or section ids resets users' saved counts for it.
