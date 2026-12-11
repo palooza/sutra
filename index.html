@@ -232,6 +232,25 @@ li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
 .openread{min-height:36px;padding:0 12px;font-size:14px}
 .readcue{margin:10px 0;padding:12px 16px;border:1px dashed #4b66b8;border-radius:14px;background:#2f4fa022}.readcue p{margin:0 0 8px;color:#d5ddf5}.readcue .play{margin:0;justify-content:flex-start}
 [hidden]{display:none!important}
+.notes{margin:22px 0 18px;border:1px solid var(--line);border-radius:14px;background:#ffffff08}
+.notes>summary{cursor:pointer;list-style:none;padding:14px 16px;font:700 18px/1.4 var(--serif);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
+.notes>summary::-webkit-details-marker,.note>summary::-webkit-details-marker{display:none}
+.notes>summary::before,.note>summary::before{content:"▸";color:var(--gold);transition:transform .2s;display:inline-block}
+.notes[open]>summary::before,.note[open]>summary::before{transform:rotate(90deg)}
+.notes>summary small{font:400 13px var(--sans);color:var(--dim)}
+.notes>.nb{padding:0 16px 14px}
+.note{border-top:1px solid var(--line)}
+.note>summary{cursor:pointer;list-style:none;padding:12px 0;font:700 17px/1.4 var(--serif);color:var(--gold2);display:flex;gap:8px}
+.note>div{padding:0 0 14px}
+.note .nm{font:500 17px/1.7 var(--serif);color:var(--ink);background:#ffffff0c;border-radius:10px;padding:8px 12px;margin:0 0 8px}
+.note h4{font:700 15px/1.4 var(--sans);color:var(--gold);margin:14px 0 4px}
+.note p{margin:0 0 8px;color:#e4e1d6;line-height:1.75}
+.note blockquote{margin:0 0 10px;padding:10px 14px;border-left:3px solid var(--gold);background:var(--card);color:var(--cink);border-radius:0 10px 10px 0;font:400 16px/1.85 var(--serif)}
+.note blockquote p{color:var(--cink);margin:0}
+.note blockquote cite{display:block;font:400 13px/1.5 var(--sans);font-style:normal;color:#6b5f73;margin-top:6px}
+.note .para{background:#ffffff0c;color:#e4e1d6;font-family:var(--sans)}
+.note .para p{color:#e4e1d6}.note .para cite{color:var(--dim)}
+.notes .nabout{font-size:13px;color:var(--dim);margin:14px 0 0;line-height:1.6}
 #transport{position:sticky;bottom:0;z-index:5;justify-content:center;background:linear-gradient(#151a3300,#151a33 35%);padding:18px 0 calc(12px + env(safe-area-inset-bottom));margin:0}
 @media(max-width:480px){.pc{grid-template-columns:48px minmax(0,1fr) auto;padding:12px;gap:12px}.pc .ic{width:48px;height:48px;font-size:21px}.pc .t{font-size:18px}}
 @media(max-width:600px){.stage{grid-template-columns:1fr}.ring{width:min(190px,60vw);margin:0 auto}}
@@ -303,6 +322,7 @@ li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
     <p class="tiny" id="rhint">引導閱讀會依速度逐字上色並自動捲動；遇到「觀想」或提示會停下，少於 7 遍的咒照遍數重複，7 遍以上會出現計數器。點任一行可從那裡開始。</p>
     <div id="rdoc"></div>
     <div id="rret" hidden><button class="main" id="rretb">完成，回到儀軌 ›</button></div>
+    <details class="notes" id="rnotes" hidden></details>
     <div class="play" id="rtrans">
       <button class="ic" id="rprev" aria-label="上一段" title="上一段"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="3" y="4" width="2.5" height="12"/><path d="M17 4v12L7 10z"/></svg></button>
       <button class="main" id="rgo">▶ 開始</button>
@@ -337,6 +357,7 @@ li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
     <h2>順序 <small>點任一段即從該段開始播放</small></h2>
     <ol id="outline"></ol>
     <p class="hint">鍵盤：空白鍵暫停／繼續，← → 上一段／下一段。持咒段落：錄音中的最後一遍帶有結尾，永遠放在最後；其餘各遍依序重複。字幕時間為自動對齊。鎖定螢幕後仍會繼續播放，可在鎖定畫面暫停或切換段落。</p>
+    <details class="notes" id="pnotes" hidden></details>
     <div class="play" id="transport">
       <button class="ic" id="prev" disabled aria-label="上一段" title="上一段"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="3" y="4" width="2.5" height="12"/><path d="M17 4v12L7 10z"/></svg></button>
       <button class="main" id="go" disabled>載入中…</button>

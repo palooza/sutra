@@ -691,6 +691,23 @@ async function getCtx(rate) { // long rituals decode at a lower rate to keep mem
   try { ctx = rate ? new AC({ sampleRate: rate }) : new AC() } catch (e) { ctx = new AC() }
   return ctx;
 }
+// ---------- 咒語說明 (notes.json): collapsible background notes under a practice ----------
+let NOTES = null;
+const loadNotes = () => NOTES || (NOTES = fetch('notes.json').then(r => r.json()).catch(() => { NOTES = null; return null }));
+async function showNotes(el, pids) {
+  el.hidden = true; el.innerHTML = ''; el.open = false;
+  const N = await loadNotes(); if (!N) return;
+  const keys = [...new Set(pids.flatMap(p => N.practices[p] || []))].filter(k => N.notes[k]);
+  if (!keys.length) return;
+  const ps = a => (a || []).map(t => `<p>${esc(t)}</p>`).join('');
+  const qs = a => (a || []).map(q => `<blockquote${q.para ? ' class="para"' : ''}><p>${esc(q.text)}</p><cite>—— ${esc(q.src)}</cite></blockquote>`).join('');
+  const part = (h, body) => body ? `<h4>${h}</h4>${body}` : '';
+  el.innerHTML = `<summary>咒語說明 <small>宣說因緣・持咒方式・功能・經典原文</small></summary><div class="nb">` + keys.map(k => { const n = N.notes[k];
+    return `<details class="note"${keys.length === 1 ? ' open' : ''}><summary>${esc(n.title)}</summary><div>${n.mantra ? `<p class="nm">${esc(n.mantra)}</p>` : ''}`
+      + part('宣說因緣', ps(n.origin)) + part('持咒方式', ps(n.method)) + part('功能', ps(n.benefits)) + part('經典原文', qs(n.sutra)) + part('祖師・上師開示', qs(n.masters)) + '</div></details>';
+  }).join('') + `<p class="nabout">${esc(N.about || '')}</p></div>`;
+  el.hidden = false;
+}
 async function player(id) {
   stopAll(); state = 'idle'; resumeSi = -1; cue = null; $('readcue').hidden = true;
   for (const sec of ['home', 'editor', 'reader']) $(sec).hidden = true; rstop();
@@ -706,6 +723,7 @@ async function player(id) {
   $('pedit').hidden = !isSeq;
   if (isSeq) { const own = M.seq.id.startsWith('u'); $('pedit').textContent = own ? '編輯' : '複製並編輯'; $('pedit').dataset.tip = own ? '編輯這個儀軌' : '內建儀軌不能直接修改，複製一份成為我的儀軌' }
   ui(); idleView();
+  showNotes($('pnotes'), isSeq ? M.seq.items.filter(it => it.p).map(it => it.p) : [id]);
   const total = M.sections.reduce((t, s) => t + (s.kind === 'text' || s.kind === 'read' ? 0 : s.end - s.start), 0);
   await getCtx(total > 2400 ? 16000 : total > 900 ? 24000 : 0);
   const paths = [...new Set(Object.values(M.files))], dec = {};
@@ -928,6 +946,7 @@ async function reader(id) {
   try { R.ret = JSON.parse(sessionStorage.getItem('paw:ret') || 'null') } catch (e) { R.ret = null }
   $('rret').hidden = !R.ret; if (R.ret) $('rretb').textContent = `完成，回到「${R.ret.title}」›`;
   $('rtitle').textContent = R.M.title || p.title; $('rsub').textContent = R.M.subtitle || ''; document.title = R.M.title || p.title;
+  showNotes($('rnotes'), [id]);
   rstarUI(); rrender(); rmodeUI(); if (G.rmode === 'guide') rmark(); rbtns();
 }
 function route() {
