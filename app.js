@@ -28,7 +28,7 @@ function migrateV1(s) { // v1 kept one record per practice: paw:<id> = {startAt,
 function normG(s) {
   const counts = {};
   if (s.counts && typeof s.counts === 'object') for (const [p, c] of Object.entries(s.counts)) if (c && typeof c === 'object') counts[p] = { ...c };
-  return { v: SV, script: s.script === 's' ? 's' : 't', caps: s.caps !== false, view: s.view === 'img' ? 'img' : 'cap', awake: s.awake !== false, rspeed: Math.max(60, Math.min(360, +s.rspeed || 150)), rmode: s.rmode === 'plain' ? 'plain' : 'guide', tab: TABS.includes(s.tab) ? s.tab : '',
+  return { v: SV, script: s.script === 's' ? 's' : 't', caps: s.caps !== false, view: s.view === 'img' ? 'img' : 'cap', wview: ['cap', 'img'].includes(s.wview) ? s.wview : 'both', awake: s.awake !== false, rspeed: Math.max(60, Math.min(360, +s.rspeed || 150)), rmode: s.rmode === 'plain' ? 'plain' : 'guide', tab: TABS.includes(s.tab) ? s.tab : '',
     favs: Array.isArray(s.favs) ? [...new Set(s.favs.filter(x => typeof x === 'string'))] : [], counts,
     seqs: Array.isArray(s.seqs) ? s.seqs.filter(q => q && typeof q.id === 'string' && /^u/.test(q.id)).map(q => ({ id: q.id, title: String(q.title || '我的儀軌'),
       items: Array.isArray(q.items) ? q.items.filter(it => it && typeof it.p === 'string').map(it => ({ k: String(it.k || newKey()), p: it.p })) : [] })) : [] };
@@ -156,6 +156,7 @@ function installHint() {
 }
 
 // ---------- home: 常用 / 全部 / 藏曆 ----------
+const CATS = ['心咒', '修法', '超度', '閱讀']; // 練習 groups, in display order (practices.json "cat"; text-only defaults to 閱讀)
 const card = p => `<a class="pc${p.seq ? ' sq' : ''}" href="#${p.id}"><span class="ic">${esc(p.seq ? '軌' : p.title[0])}${p.img ? `<img src="img/thangka/${p.img}-h.jpg" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
     <span><span class="t">${esc(p.title)}</span>${p.builtin ? '<span class="badge">內建</span>' : ''}${p.kind === 'text' ? '<span class="badge rd">閱讀</span>' : ''}<br><span class="s">${esc(p.subtitle)}</span></span><span class="go">›</span></a>`;
 const starBtn = p => `<button class="star" data-fav="${p.id}" aria-pressed="${isFav(p.id)}" aria-label="${isFav(p.id) ? '從常用移除' : '加入常用'}">${isFav(p.id) ? '★' : '☆'}</button>`;
@@ -184,7 +185,9 @@ function renderHome() {
   const favs = G.favs.map(anyById).filter(Boolean);
   $('favs').innerHTML = favs.map(p => `<li class="pcw" data-id="${p.id}"><button class="grip" aria-label="拖動或用方向鍵調整順序">≡</button>${card(p)}${starBtn(p)}</li>`).join('');
   $('favEmpty').hidden = favs.length > 0; $('favHint').hidden = favs.length < 2;
-  $('lib').innerHTML = LIST.map(p => `<li class="pcw">${card(p)}${starBtn(p)}</li>`).join('');
+  const catOf = p => p.cat || (p.kind === 'text' ? '閱讀' : '其他');
+  const cats = [...new Set([...CATS, ...LIST.map(catOf)])];
+  $('lib').innerHTML = cats.map(c => (ps => ps.length ? `<li class="cat">${esc(c)}</li>` + ps.map(p => `<li class="pcw">${card(p)}${starBtn(p)}</li>`).join('') : '')(LIST.filter(p => catOf(p) === c))).join('');
   $('seqs').innerHTML = [...RIT, ...G.seqs].map(q => `<li class="pcw">${card(seqCard(q))}${starBtn(seqCard(q))}</li>`).join('');
   if (tab === 'cal') calendar();
 }
@@ -374,9 +377,16 @@ function capHTML(text) {
 let ART = null;
 const loadArt = () => ART || (ART = fetch('img/thangka.json').then(r => r.json()).catch(() => { ART = null; return {} }));
 const imgOf = pid => (LIST.find(p => p.id === String(pid).split('~')[0]) || {}).img || '';
+// Narrow screens show captions or the image (G.view); wide landscape screens can show both side by side (G.wview, default both).
+const WIDE = matchMedia('(min-width: 960px) and (orientation: landscape)');
+let artPid = '';
 function setArt(pid) {
-  const k = imgOf(pid), show = G.view === 'img' && !!k;
-  $('art').hidden = !show; $('cap').parentNode.hidden = show; $('capmode').hidden = show;
+  artPid = pid;
+  const k = imgOf(pid), v = WIDE.matches ? G.wview : G.view;
+  const img = !!k && v !== 'cap', cap = !img || v === 'both', card = $('cap').closest('.card'), was = card.className;
+  $('art').hidden = !img; $('cap').parentNode.hidden = !cap; $('capmode').hidden = !cap; card.classList.toggle('split', img && cap);
+  for (const b of $('viewmode').children) b.setAttribute('aria-pressed', String(b.dataset.v === 'img' ? img : cap));
+  if (card.className !== was) recenter();
   if (k && $('art').dataset.k !== k) {
     $('art').dataset.k = k; $('artimg').src = `img/thangka/${k}.jpg`; $('artname').textContent = '';
     loadArt().then(A => { if ($('art').dataset.k === k) { const n = (A[k] || {}).name || ''; $('artname').textContent = n; $('artimg').alt = n } });
@@ -402,8 +412,19 @@ function paint(sec, T, tb, end, key) {
     lastLine = curLine;
     for (const l of cap.querySelectorAll('.ln')) l.classList.toggle('on', +l.dataset.l === curLine);
     const el = cap.querySelector(`.ln[data-l="${curLine}"]`);
-    if (el) cap.style.transform = `translateY(${-Math.max(0, el.offsetTop - 118 + el.offsetHeight / 2)}px)`;
+    if (el) centerLine(el);
   }
+}
+// keep the current caption line in the middle of the caption window, whatever its height
+const centerLine = el => { $('cap').style.transform = `translateY(${-Math.max(0, el.offsetTop - $('cap').parentNode.clientHeight / 2 + el.offsetHeight / 2)}px)` };
+function recenter() { const el = $('cap').querySelector('.ln.on'); if (el) centerLine(el) }
+// full-screen captions: the caption card fills the screen above the transport buttons
+function setFull(on) {
+  if (document.body.classList.contains('full') === on) return;
+  document.body.classList.toggle('full', on); $('fsb').setAttribute('aria-label', on ? '離開全螢幕' : '全螢幕'); $('fsb').title = $('fsb').getAttribute('aria-label');
+  const d = document.documentElement;
+  try { if (on && d.requestFullscreen && !document.fullscreenElement) d.requestFullscreen().catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}) } catch (e) {}
+  requestAnimationFrame(recenter);
 }
 const fmt = d => { d = Math.round(d); return `${Math.floor(d / 60)}:${String(d % 60).padStart(2, '0')}` };
 function outline() {
@@ -576,7 +597,7 @@ function checkMarks() {
 }
 function showCue(m) {
   cue = m; const s = M.sections[m.si];
-  $('readcue').hidden = false; $('rcname').textContent = s.label;
+  $('readcue').hidden = false; setFull(false); $('rcname').textContent = s.label;
   // a short instruction (only notes) is shown right here; longer text opens in the reader
   $('rctext').hidden = !s.notes; $('rctext').textContent = s.notes ? s.text : ''; $('rcopen').hidden = !!s.notes; $('rcintro').hidden = !!s.notes;
   $('rcskip').textContent = s.notes ? '▶ 繼續播放' : '略過，繼續播放'; $('rcskip').className = s.notes ? 'main' : '';
@@ -694,7 +715,6 @@ function next() {
 }
 function ui() {
   outline(); $('cap').classList.toggle('off', !G.caps);
-  for (const b of $('viewmode').children) b.setAttribute('aria-pressed', String(b.dataset.v === G.view));
   for (const b of $('capmode').children) b.setAttribute('aria-pressed', String((b.dataset.v === 'on') === G.caps));
   $('awake').setAttribute('aria-pressed', String(G.awake)); $('awake').hidden = !('wakeLock' in navigator);
   const f = isFav(PID); $('pstar').textContent = f ? '★' : '☆'; $('pstar').setAttribute('aria-pressed', String(f));
@@ -1015,6 +1035,7 @@ async function reader(id) {
   rstarUI(); rrender(); rmodeUI(); if (G.rmode === 'guide') rmark(); rbtns();
 }
 function route() {
+  setFull(false);
   const id = decodeURIComponent(location.hash.slice(1));
   (id.startsWith('edit:') ? editor(id.slice(5)) : id ? openPractice(id) : home()).catch(e => { $('go').textContent = '載入失敗'; $('sec').textContent = String(e) });
 }
@@ -1035,11 +1056,20 @@ addEventListener('keydown', e => {
   if ($('player').hidden || e.target.tagName === 'INPUT') return;
   if (e.code === 'Space') { e.preventDefault(); go() } else if (e.key === 'ArrowLeft') prev(); else if (e.key === 'ArrowRight') next();
 });
-$('viewmode').onclick = e => { const v = e.target.dataset.v; if (!v) return; G.view = v; ui(); const c = curSection(); const s = M && M.sections[c === -1 ? M.order[0] : c.si]; setArt(s ? s.pid : PID) };
+$('viewmode').onclick = e => {
+  const v = e.target.dataset.v; if (!v) return;
+  // wide screens: each button toggles its half; turning one off leaves the other on
+  if (WIDE.matches) { const o = G.wview; G.wview = o === 'both' ? (v === 'cap' ? 'img' : 'cap') : o === v ? o : 'both' } else G.view = v;
+  ui(); setArt(artPid || PID);
+};
+WIDE.addEventListener('change', () => { if (!$('player').hidden) setArt(artPid || PID) });
+$('fsb').onclick = () => setFull(!document.body.classList.contains('full'));
+document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) setFull(false) });
+addEventListener('resize', () => { if (document.body.classList.contains('full') || $('cap').closest('.card').classList.contains('split')) recenter() });
 $('art').onclick = () => zoom($('art').dataset.k);
 $('rart').onclick = () => zoom(imgOf(R.id));
 $('zoom').onclick = e => { if (!e.target.closest('a')) $('zoom').hidden = true };
-addEventListener('keydown', e => { if (e.key === 'Escape') $('zoom').hidden = true });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('zoom').hidden) $('zoom').hidden = true; else setFull(false) });
 $('capmode').onclick = e => { const v = e.target.dataset.v; if (v) { G.caps = v === 'on'; ui() } };
 $('awake').onclick = () => { G.awake = !G.awake; ui(); wake(G.awake); tipFlash($('awake')) };
 $('rcopen').onclick = () => { if (cue) openRead(cue.si) };
