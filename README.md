@@ -4,6 +4,12 @@
 
 **網址：<https://palooza.github.io/sutra/>**
 
+### ▶ 介紹影片（2 分鐘）
+
+<a href="https://palooza.github.io/sutra/demo/intro.mp4"><img src="demo/preview.gif" width="300" alt="蘭老師持誦 介紹影片：點一下觀看"></a>
+
+點上面的畫面觀看完整介紹影片（有聲音）：字幕跟著念、佛像、持咒遍數、長儀軌的段落，以及把練習組合成超度儀軌。
+
 不需要從 App Store 或 Google Play 下載。用手機瀏覽器打開上面的網址，加到主畫面，就像一般 App 一樣使用。
 
 > Developers: see [DEVELOPER.md](DEVELOPER.md).
