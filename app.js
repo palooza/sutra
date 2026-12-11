@@ -174,7 +174,7 @@ async function home() {
   $('player').hidden = true; $('editor').hidden = true; $('reader').hidden = true; $('about').hidden = true; $('home').hidden = false; $('back').hidden = true; rstop(); document.querySelector('main').classList.add('tabsOn');
   await loadList();
   renderHome(); installHint(); offlineStatus();
-  document.title = '持誦';
+  document.title = '蘭老師持誦';
 }
 function renderHome() {
   if (!G.tab) G.tab = G.favs.length ? 'fav' : 'all';
@@ -527,7 +527,7 @@ function meta(cur) { // lock screen / notification: section, count, practice
   const tc = x => G.script === 's' ? toS(x) : x;
   navigator.mediaSession.metadata = new MediaMetadata({
     title: tc(s.label + (s.kind === 'chant' ? `・${cur.n} / ${cur.N} 遍` : '')),
-    artist: tc(s.group ? `${s.group}・${M.title}` : M.title), album: tc('持誦'),
+    artist: tc(s.group ? `${s.group}・${M.title}` : M.title), album: tc('蘭老師持誦'),
     artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] });
   posState();
 }
