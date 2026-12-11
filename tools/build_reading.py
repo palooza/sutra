@@ -1,0 +1,37 @@
+"""Build reading (text-only) practices from texts/rituals/*.txt.
+Usage: python3 tools/build_reading.py <texts dir>   (writes data/<id>/manifest.json and updates practices.json)"""
+import json, os, re, sys
+root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+src = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser('~/mantra_paw/texts')
+ITEMS = [('longwang-shizi', 'rituals/longwang-shizi-ruliu.txt', '龍王食子甘露乳流', '閱讀・持咒計數'),
+         ('longwang-tancheng', 'rituals/longwang-tancheng.txt', '龍王壇城儀軌', '閱讀・持咒計數')]
+def parse(path):
+    secs, cur = [], None
+    for line in open(path, encoding='utf-8'):
+        line = line.rstrip('\n')
+        m = re.match(r'#\s*(prayer|chant|note|title|source|used-in|include)\s*:?\s*(.*)$', line)
+        if m:
+            k, label = m.group(1), m.group(2).strip()
+            if k in ('prayer', 'chant', 'note'):
+                n = 1
+                mm = re.search(r'\s*[×x]\s*(\d+)\s*$', label)
+                if mm: n = int(mm.group(1)); label = label[:mm.start()].strip()
+                cur = {'kind': k, 'label': label or ('提示' if k == 'note' else ''), 'text': '', 'count': n}
+                secs.append(cur)
+            else: cur = None
+            continue
+        if cur is not None and line.strip():
+            cur['text'] += (('\n' if cur['text'] else '') + line.strip())
+    secs = [s for s in secs if 'ref.txt' not in s['text']]  # pointers to side files are not for readers
+    for i, s in enumerate(secs): s['id'] = f's{i + 1}'
+    # a note right after a chant that says "N遍以上" etc. stays a note; empty labels for notes become 提示
+    return [s for s in secs if s['text']]
+plist = json.load(open(os.path.join(root, 'practices.json'), encoding='utf-8'))
+for pid, rel, title, sub in ITEMS:
+    secs = parse(os.path.join(src, rel))
+    os.makedirs(os.path.join(root, 'data', pid), exist_ok=True)
+    json.dump({'id': pid, 'title': title, 'subtitle': sub, 'kind': 'text', 'sections': secs},
+              open(os.path.join(root, 'data', pid, 'manifest.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
+    plist = [p for p in plist if p['id'] != pid] + [{'id': pid, 'title': title, 'subtitle': sub, 'kind': 'text', 'files': ['manifest.json']}]
+    print(pid, len(secs), 'sections')
+open(os.path.join(root, 'practices.json'), 'w', encoding='utf-8').write('[\n' + ',\n'.join('  ' + json.dumps(p, ensure_ascii=False) for p in plist) + '\n]\n')

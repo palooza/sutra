@@ -28,7 +28,7 @@ function migrateV1(s) { // v1 kept one record per practice: paw:<id> = {startAt,
 function normG(s) {
   const counts = {};
   if (s.counts && typeof s.counts === 'object') for (const [p, c] of Object.entries(s.counts)) if (c && typeof c === 'object') counts[p] = { ...c };
-  return { v: SV, script: s.script === 's' ? 's' : 't', caps: s.caps !== false, awake: s.awake !== false, tab: TABS.includes(s.tab) ? s.tab : '',
+  return { v: SV, script: s.script === 's' ? 's' : 't', caps: s.caps !== false, awake: s.awake !== false, rspeed: Math.max(60, Math.min(360, +s.rspeed || 150)), rmode: s.rmode === 'plain' ? 'plain' : 'guide', tab: TABS.includes(s.tab) ? s.tab : '',
     favs: Array.isArray(s.favs) ? [...new Set(s.favs.filter(x => typeof x === 'string'))] : [], counts,
     seqs: Array.isArray(s.seqs) ? s.seqs.filter(q => q && typeof q.id === 'string' && /^u/.test(q.id)).map(q => ({ id: q.id, title: String(q.title || '我的儀軌'),
       items: Array.isArray(q.items) ? q.items.filter(it => it && typeof it.p === 'string').map(it => ({ k: String(it.k || newKey()), p: it.p })) : [] })) : [] };
@@ -140,7 +140,7 @@ function installHint() {
 
 // ---------- home: 常用 / 全部 / 藏曆 ----------
 const card = p => `<a class="pc${p.seq ? ' sq' : ''}" href="#${p.id}"><span class="ic">${esc(p.seq ? '軌' : p.title[0])}</span>
-    <span><span class="t">${esc(p.title)}</span>${p.builtin ? '<span class="badge">內建</span>' : ''}<br><span class="s">${esc(p.subtitle)}</span></span><span class="go">›</span></a>`;
+    <span><span class="t">${esc(p.title)}</span>${p.builtin ? '<span class="badge">內建</span>' : ''}${p.kind === 'text' ? '<span class="badge rd">閱讀</span>' : ''}<br><span class="s">${esc(p.subtitle)}</span></span><span class="go">›</span></a>`;
 const starBtn = p => `<button class="star" data-fav="${p.id}" aria-pressed="${isFav(p.id)}" aria-label="${isFav(p.id) ? '從常用移除' : '加入常用'}">${isFav(p.id) ? '★' : '☆'}</button>`;
 const seqCard = q => ({ id: 'seq:' + q.id, seq: true, builtin: !q.id.startsWith('u'), title: q.title, subtitle: q.subtitle || seqInfo(q) });
 const anyById = id => id.startsWith('seq:') ? (q => q && seqCard(q))(seqById(id.slice(4))) : LIST.find(p => p.id === id);
@@ -152,8 +152,9 @@ async function loadList() {
 const seqById = id => RIT.find(r => r.id === id) || G.seqs.find(q => q.id === id);
 const seqInfo = q => { const n = q.items.filter(it => it.p).length, t = q.items.length - n; return n ? `${n} 個練習${t ? `・${t} 段尚無錄音（略過）` : ''}` : '還沒有內容' };
 async function home() {
+  try { sessionStorage.removeItem('paw:ret') } catch (e) {}
   stopAll(); state = 'idle'; M = null;
-  $('player').hidden = true; $('editor').hidden = true; $('home').hidden = false; $('back').hidden = true; document.querySelector('main').classList.add('tabsOn');
+  $('player').hidden = true; $('editor').hidden = true; $('reader').hidden = true; $('home').hidden = false; $('back').hidden = true; rstop(); document.querySelector('main').classList.add('tabsOn');
   await loadList();
   renderHome(); installHint(); offlineStatus();
   document.title = '蘭老師儀軌';
@@ -370,6 +371,7 @@ function outline() {
   let h = '', g = null, n = 0;
   M.sections.forEach((s, i) => {
     if (s.kind === 'text') { h += `<li class="txt"><span class="nm">${esc(s.label)}<small>尚無錄音，播放時略過</small></span></li>`; g = null; return }
+    if (s.kind === 'read') { h += `<li class="read grp"><span class="row"><span class="no">📖</span><span class="nm">${esc(s.label)}<small>閱讀・播放到這裡會暫停</small></span><button class="openread" data-read="${i}">開啟閱讀</button></span></li>`; g = null; return }
     if (s.group && s.gi !== g) { g = s.gi; h += `<li class="grp"><button class="row" data-s="${i}" aria-label="從「${esc(s.group)}」開始播放"><span class="nm">${esc(s.group)}</span><span class="pl">▶</span></button></li>` }
     n++;
     h += `<li data-i="${i}"${s.group ? ' class="in"' : ''}>
@@ -380,14 +382,14 @@ function outline() {
   $('outline').innerHTML = h || '<li class="txt"><span class="nm">還沒有內容。點上方「編輯」加入練習。</span></li>';
 }
 // playable sections (text-only items are skipped)
-const playable = i => M.sections[i] && M.sections[i].kind !== 'text';
+const playable = i => M.sections[i] && M.sections[i].kind !== 'text' && M.sections[i].kind !== 'read';
 const fwd = i => { for (; i < M.sections.length; i++) if (playable(i)) return i; return -1 };
 const back = i => { for (; i >= 0; i--) if (playable(i)) return i; return -1 };
 function buildRuns(start) {
   const items = [];
   M.sections.slice(start).forEach((s, k) => {
     const si = start + k;
-    if (s.kind === 'text') return;
+    if (s.kind === 'text' || s.kind === 'read') return;
     if (s.kind === 'prayer') { items.push({ si, f: s.file, from: s.start, to: s.end, T: s.timing }); return }
     const K = s.cuts.length, N = countOf(s);
     for (let n = 1; n <= N; n++) {
@@ -411,6 +413,7 @@ function buildRuns(start) {
 // lock-screen controls. Very long plans (> 45 min) fall back to live Web Audio scheduling.
 const AUD = new Audio(); AUD.preload = 'auto'; AUD.setAttribute('playsinline', '');
 const MAXMEDIA = 70 * 60;
+let marks = [], startPos = 0, cue = null, pendingResume = null, resumeSi = -1;
 let mode = 'media', media = null, renderJob = null, wl = null, lastMeta = '';
 const planKey = () => PID + '|' + JSON.stringify(G.counts[PID] || {});
 const now = () => mode === 'media' ? AUD.currentTime : ctx.currentTime;
@@ -499,6 +502,7 @@ function posState() {
 function frame() {
   cancelAnimationFrame(raf);
   if (state === 'idle') return;
+  if (state === 'play' && checkMarks()) return;
   if (state === 'play' && now() >= tEnd - 0.02) { finish(); return }
   const cur = cursor(); meta(cur);
   if (cur && document.visibilityState === 'visible') {
@@ -520,11 +524,27 @@ function frame() {
   }
   raf = requestAnimationFrame(frame);
 }
-AUD.addEventListener('timeupdate', () => { if (state === 'play' && mode === 'media') { meta(cursor()); if (document.visibilityState !== 'visible' && AUD.currentTime >= tEnd - 0.05) finish() } });
+AUD.addEventListener('timeupdate', () => { if (state === 'play' && mode === 'media') { if (checkMarks()) return; meta(cursor()); if (document.visibilityState !== 'visible' && AUD.currentTime >= tEnd - 0.05) finish() } });
 AUD.addEventListener('ended', () => { if (state === 'play' && mode === 'media') finish() });
 AUD.addEventListener('pause', () => { if (state === 'play' && mode === 'media' && !AUD.ended && !switching) { state = 'pause'; setBtns(); wake(false) } });
 AUD.addEventListener('play', () => { if (state === 'pause' && mode === 'media') { state = 'play'; setBtns(); wake(true); frame() } });
 let switching = false, unlocked = false;
+// a reading step inside a ritual: pause there and offer to open the reading
+function checkMarks() {
+  const t = now(), m = marks.find(m => m.t > startPos + 0.05 && t >= m.t - 0.05 && !m.done);
+  if (!m) return false;
+  m.done = true; go(); showCue(m); return true;
+}
+function showCue(m) {
+  cue = m; const s = M.sections[m.si];
+  $('readcue').hidden = false; $('rcname').textContent = s.label;
+  scrollTo({ top: 0, behavior: 'smooth' });
+}
+function openRead(si) {
+  const s = M.sections[si];
+  try { sessionStorage.setItem('paw:ret', JSON.stringify({ seq: PID, si, title: M.title })) } catch (e) {}
+  location.hash = s.pid;
+}
 function stopAll() {
   switching = true; AUD.pause(); switching = false;
   for (const n of nodes) { try { n.stop() } catch (e) {} } nodes = [];
@@ -545,10 +565,14 @@ function setBtns() {
   $('go').innerHTML = !ready ? $('go').innerHTML : state === 'play' ? '❚❚ 暫停' : state === 'pause' ? '▶ 繼續' : '▶ 開始';
   $('stop').disabled = state === 'idle'; $('prev').disabled = !ready; $('next').disabled = !ready;
 }
-function finish() { stopAll(); state = 'idle'; setBtns(); $('sec').textContent = '圓滿'; $('rec').textContent = ''; $('bar').style.width = '100%'; $('cnt').textContent = '圓滿'; $('of').textContent = ''; beads(1, 1); for (const li of $('outline').children) li.classList.remove('cur'); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none' }
+function finish(user) {
+  const m = !user && marks.find(m => !m.done && m.t >= tEnd - 0.1); // the ritual ends with a reading step
+  if (m) { m.done = true; stopAll(); state = 'idle'; setBtns(); showCue(m); return }
+  $('readcue').hidden = true; stopAll(); state = 'idle'; setBtns(); $('sec').textContent = '圓滿'; $('rec').textContent = ''; $('bar').style.width = '100%'; $('cnt').textContent = '圓滿'; $('of').textContent = ''; beads(1, 1); for (const li of $('outline').children) li.classList.remove('cur'); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none' }
 function curSection() { return state === 'idle' || !tl.length ? -1 : (cursor() || tl[0]) }
 async function playFrom(si, offset) {
   if (!Object.keys(bufs).length) return;
+  $('readcue').hidden = true;
   // unlock the audio element inside the tap (iOS), before anything async
   if (!unlocked) { if (!AUD.src) AUD.src = SILENT; AUD.play().then(() => { unlocked = true }).catch(() => {}) }
   if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
@@ -573,6 +597,8 @@ async function playFrom(si, offset) {
     const lay = layout(buildRuns(si), ctx.currentTime + 0.15);
     nodes = place(ctx, lay); tl = lay.tl; tEnd = lay.end; state = 'play';
   }
+  marks = M.sections.map((s, i) => s.kind === 'read' ? { si: i, t: (tl.find(e => e.si > i) || { at: tEnd }).at } : null).filter(Boolean);
+  startPos = now();
   setBtns(); wake(true); frame(); posState();
   if ('mediaSession' in navigator) {
     navigator.mediaSession.playbackState = state === 'play' ? 'playing' : 'paused';
@@ -582,7 +608,7 @@ async function playFrom(si, offset) {
   }
 }
 async function go() {
-  if (state === 'idle') return playFrom(M.order[0] ?? 0);
+  if (state === 'idle') { const r = resumeSi; resumeSi = -1; return playFrom(r >= 0 ? r : M.order[0] ?? 0) }
   if (state === 'play') {
     state = 'pause';
     if (mode === 'media') { switching = true; AUD.pause(); switching = false } else await ctx.suspend();
@@ -650,7 +676,8 @@ async function seqManifest(id) {
   const sections = [], files = {};
   for (const it of q.items) {
     if (it.t) { sections.push({ id: it.k, kind: 'text', label: it.t, gi: it.k }); continue }
-    if (!LIST.some(p => p.id === it.p)) continue;
+    const lp = LIST.find(p => p.id === it.p); if (!lp) continue;
+    if (lp.kind === 'text') { sections.push({ id: it.k, kind: 'read', label: lp.title, pid: lp.id, gi: it.k }); continue }
     const m = await practiceManifest(it.p, it.k);
     Object.assign(files, m.files); sections.push(...m.sections);
   }
@@ -664,21 +691,21 @@ async function getCtx(rate) { // long rituals decode at a lower rate to keep mem
   return ctx;
 }
 async function player(id) {
-  stopAll(); state = 'idle';
-  for (const sec of ['home', 'editor']) $(sec).hidden = true;
+  stopAll(); state = 'idle'; resumeSi = -1; cue = null; $('readcue').hidden = true;
+  for (const sec of ['home', 'editor', 'reader']) $(sec).hidden = true; rstop();
   $('player').hidden = false; $('back').hidden = false; document.querySelector('main').classList.remove('tabsOn'); window.scrollTo(0, 0);
   bufs = {}; $('go').disabled = true; $('go').textContent = '載入中…'; $('stop').disabled = true; $('prev').disabled = true; $('next').disabled = true;
   PID = id; if (media) { URL.revokeObjectURL(media.url); media = null } AUD.removeAttribute('src'); AUD.load(); mode = 'media';
   const isSeq = id.startsWith('seq:');
   if (isSeq) await loadList(); else loadList().catch(() => {});
   M = isSeq ? await seqManifest(id.slice(4)) : await practiceManifest(id);
-  M.order = M.sections.map((s, i) => i).filter(i => M.sections[i].kind !== 'text');
+  M.order = M.sections.map((s, i) => i).filter(i => playable(i));
   pruneToManifest();
   $('ptitle').textContent = M.title; $('psub').textContent = M.subtitle || ''; document.title = M.title;
   $('pedit').hidden = !isSeq;
   if (isSeq) { const own = M.seq.id.startsWith('u'); $('pedit').textContent = own ? '編輯' : '複製並編輯'; $('pedit').dataset.tip = own ? '編輯這個儀軌' : '內建儀軌不能直接修改，複製一份成為我的儀軌' }
   ui(); idleView();
-  const total = M.sections.reduce((t, s) => t + (s.kind === 'text' ? 0 : s.end - s.start), 0);
+  const total = M.sections.reduce((t, s) => t + (s.kind === 'text' || s.kind === 'read' ? 0 : s.end - s.start), 0);
   await getCtx(total > 2400 ? 16000 : total > 900 ? 24000 : 0);
   const paths = [...new Set(Object.values(M.files))], dec = {};
   for (const [n, path] of paths.entries()) {
@@ -692,6 +719,10 @@ async function player(id) {
   try { await render() } catch (e) {}
   if (PID !== id) return;
   prepping = false; setBtns();
+  if (pendingResume && pendingResume.seq === id) { // back from a reading step: ready to go on from the next section
+    const si = pendingResume.si; pendingResume = null; const nx = fwd(si + 1);
+    if (nx >= 0) { resumeSi = nx; const s = M.sections[nx]; $('sec').textContent = `接著播放：${s.group ? s.group + '・' : ''}${s.label}`; $('go').textContent = '▶ 繼續'; for (const li of $('outline').children) li.classList.toggle('cur', li.querySelector(`[data-s="${nx}"]`) != null) }
+  }
 }
 // ---------- 儀軌 editor ----------
 let EID = '';
@@ -703,7 +734,7 @@ function newSeq(from) {
 async function editor(id) {
   stopAll(); state = 'idle'; M = null;
   await loadList();
-  $('home').hidden = true; $('player').hidden = true; $('editor').hidden = false; $('back').hidden = false;
+  $('home').hidden = true; $('player').hidden = true; $('reader').hidden = true; $('editor').hidden = false; $('back').hidden = false; rstop();
   document.querySelector('main').classList.remove('tabsOn'); scrollTo(0, 0);
   EID = id; const q = editing();
   if (!q) { location.hash = ''; return }
@@ -736,9 +767,171 @@ $('pedit').onclick = () => {
   location.hash = 'edit:' + (q.id.startsWith('u') ? q.id : newSeq(q).id);
 };
 
+async function openPractice(id) {
+  if (!id.startsWith('seq:')) { await loadList(); const p = LIST.find(x => x.id === id); if (p && p.kind === 'text') return reader(id) }
+  return player(id);
+}
+// ---------- reading practices (text only): guided reading + chant counter ----------
+const R = { id: '', M: null, si: 0, li: 0, ci: 0, rep: 1, on: false, timer: 0, tally: {}, wl: null, cnt: 0, ret: null };
+const rsecs = () => R.M ? R.M.sections : [];
+function rspan(text) {
+  return text.split('\n').map((l, li) => `<p class="rl" data-l="${li}">` + (l.match(/[A-Za-z]+|[\s\S]/gu) || []).map(ch => ch === ' ' ? '<i></i>' : PUN.includes(ch) || /[「」（）！？]/.test(ch) ? `<b>${esc(ch)}</b>` : `<span>${esc(ch)}</span>`).join('') + '</p>').join('');
+}
+function rrender() {
+  $('rdoc').className = G.rmode;
+  $('rdoc').innerHTML = rsecs().map((s, si) => {
+    const n = s.count > 1 ? `<small>× ${s.count}</small>` : '';
+    const tally = s.count > 1 ? `<button class="tally" data-t="${si}">計數 <span>0</span> / ${s.count}</button>` : '';
+    return `<div class="rs ${s.kind}" data-s="${si}"><h3>${esc(s.label)} ${n}<span class="rep"></span></h3>${rspan(s.text)}${tally}</div>`;
+  }).join('');
+  for (const [si, n] of Object.entries(R.tally)) rtally(+si, n);
+}
+function rtally(si, n) {
+  const b = $('rdoc').querySelector(`.tally[data-t="${si}"]`); if (!b) return;
+  R.tally[si] = n; b.querySelector('span').textContent = n; b.classList.toggle('full', n >= rsecs()[si].count);
+}
+const rsecEl = si => $('rdoc').querySelector(`.rs[data-s="${si}"]`);
+const rlines = si => { const e = rsecEl(si); return e ? [...e.querySelectorAll('.rl')] : [] };
+function rmark() { // paint progress: everything before (si, li, ci) is done
+  const doc = $('rdoc');
+  doc.querySelectorAll('.rs.cur').forEach(e => e.classList.remove('cur'));
+  doc.querySelectorAll('.rl.on').forEach(e => e.classList.remove('on'));
+  doc.querySelectorAll('span.d').forEach(e => e.classList.remove('d'));
+  const sec = rsecEl(R.si); if (!sec) return;
+  sec.classList.add('cur');
+  const s = rsecs()[R.si];
+  sec.querySelector('.rep').textContent = s.kind === 'prayer' && s.count > 1 ? `第 ${R.rep} / ${s.count} 遍` : '';
+  const ls = rlines(R.si), l = ls[R.li]; if (!l) return;
+  l.classList.add('on');
+  for (let i = 0; i < R.li; i++) ls[i].querySelectorAll('span').forEach(e => e.classList.add('d'));
+  [...l.querySelectorAll('span')].slice(0, R.ci).forEach(e => e.classList.add('d'));
+}
+function rscroll(el) {
+  if (!el) return; const r = el.getBoundingClientRect(), h = innerHeight;
+  if (r.top < h * 0.18 || r.bottom > h * 0.62) scrollBy({ top: r.top - h * 0.3, behavior: 'smooth' });
+}
+function rbtns() {
+  const s = rsecs()[R.si], end = R.si >= rsecs().length;
+  $('rgo').textContent = end ? '↺ 從頭開始' : R.on ? '❚❚ 暫停' : (R.si || R.li || R.ci || R.rep > 1) ? (s && s.kind === 'note' ? '▶ 繼續' : '▶ 繼續') : '▶ 開始';
+  $('rprev').disabled = R.si <= 0; $('rnext').disabled = end;
+}
+async function rwake(on) {
+  if (!('wakeLock' in navigator)) return;
+  if (on && G.awake && document.visibilityState === 'visible') { if (!R.wl) { try { R.wl = await navigator.wakeLock.request('screen'); R.wl.addEventListener('release', () => { R.wl = null }) } catch (e) {} } }
+  else if (R.wl) { try { await R.wl.release() } catch (e) {} R.wl = null }
+}
+document.addEventListener('visibilitychange', () => { if (R.on || !$('counter').hidden) rwake(true) });
+function rstop() { clearTimeout(R.timer); R.on = false; $('counter').hidden = true; rwake(false) }
+function rpause() { clearTimeout(R.timer); R.on = false; rwake(false); rbtns() }
+function rplay() {
+  if (R.si >= rsecs().length) { R.si = 0; R.li = 0; R.ci = 0; R.rep = 1; scrollTo({ top: 0, behavior: 'smooth' }) }
+  R.on = true; rwake(true); rbtns();
+  const s = rsecs()[R.si];
+  if (s.kind === 'note' && R.paused === R.si) { R.paused = -1; rnextSec(); return } // a note was read: move on
+  rstep();
+}
+function rstep() { // advance one character
+  clearTimeout(R.timer); if (!R.on) return;
+  const s = rsecs()[R.si];
+  if (!s) { rdone(); return }
+  if (s.kind === 'note') { // stop at notes (觀想, 提示) so the reader can take their time
+    R.li = 0; R.ci = 0; rmark(); rscroll(rsecEl(R.si)); R.paused = R.si; rpause(); $('rgo').textContent = '▶ 繼續'; return;
+  }
+  if (s.kind === 'chant' && s.count > 1 && !R.li && !R.ci) { rcounter(); return }
+  const ls = rlines(R.si), l = ls[R.li];
+  if (!l) { rsecEnd(); return }
+  const cs = [...l.querySelectorAll('span')];
+  if (R.ci === 0) rscroll(l);
+  if (R.ci >= cs.length) { R.li++; R.ci = 0; rmark(); R.timer = setTimeout(rstep, 60000 / G.rspeed * 2); return }
+  R.ci++; rmark();
+  const ch = cs[R.ci - 1], nx = ch.nextSibling, cps = G.rspeed / 60;
+  let d = 1000 / cps * (ch.textContent.length > 1 ? 1.6 : 1); // a Latin syllable is one beat and a bit
+  if (nx && nx.nodeName === 'B') d += 1000 / cps * 1.5; // pause at punctuation
+  else if (nx && nx.nodeName === 'I') d += 1000 / cps * 0.5;
+  R.timer = setTimeout(rstep, d);
+}
+function rsecEnd() {
+  const s = rsecs()[R.si];
+  if (s.kind === 'prayer' && s.count > 1 && R.rep < s.count) { R.rep++; R.li = 0; R.ci = 0; rmark(); R.timer = setTimeout(rstep, 900); return }
+  rnextSec();
+}
+function rnextSec() { R.si++; R.li = 0; R.ci = 0; R.rep = 1; R.cnt = 0; rmark(); if (R.si >= rsecs().length) { rdone(); return } if (R.on) R.timer = setTimeout(rstep, 700); else rbtns() }
+function rdone() {
+  R.on = false; rwake(false); R.si = rsecs().length; rmark(); rbtns();
+  if (R.ret) { $('rret').hidden = false; rscroll($('rret')) }
+}
+function rgoto(si, li) {
+  clearTimeout(R.timer); $('counter').hidden = true;
+  R.si = Math.max(0, Math.min(si, rsecs().length)); R.li = li || 0; R.ci = 0; R.rep = 1; R.cnt = 0; R.paused = -1; rmark();
+  if (R.on) { rwake(true); rstep() } else { rscroll(rsecEl(R.si)); rbtns() }
+}
+// full-screen tap counter for "× N" chants
+function rcounter() {
+  const s = rsecs()[R.si]; clearTimeout(R.timer);
+  rmark(); rscroll(rsecEl(R.si));
+  $('ctlabel').textContent = s.label; $('cttext').textContent = s.text.replace(/\n/g, ' ');
+  $('ctring').innerHTML = s.count <= 108 ? '<i></i>'.repeat(s.count) : '';
+  $('counter').hidden = false; rwake(true); rcount(R.cnt);
+}
+function rcount(n) {
+  const s = rsecs()[R.si]; R.cnt = Math.max(0, n);
+  $('ctn').textContent = R.cnt; $('ctof').textContent = '/ ' + s.count;
+  [...$('ctring').children].forEach((e, i) => e.classList.toggle('on', i < R.cnt));
+  rtally(R.si, R.cnt);
+  if (R.cnt >= s.count) { try { navigator.vibrate && navigator.vibrate([40, 60, 40]) } catch (e) {} R.timer = setTimeout(rcountDone, 700) }
+}
+function rcountDone() { $('counter').hidden = true; R.on = true; rnextSec() }
+$('counter').addEventListener('pointerdown', e => {
+  if (e.target.closest('button') || R.cnt >= rsecs()[R.si].count) return;
+  e.preventDefault(); try { navigator.vibrate && navigator.vibrate(12) } catch (x) {}
+  rcount(R.cnt + 1);
+});
+$('ctminus').onclick = () => { clearTimeout(R.timer); rcount(R.cnt - 1) };
+$('ctskip').onclick = () => { clearTimeout(R.timer); rcountDone() };
+$('ctpause').onclick = () => { clearTimeout(R.timer); $('counter').hidden = true; rpause() };
+$('rgo').onclick = () => R.on ? rpause() : rplay();
+$('rprev').onclick = () => rgoto(R.si - 1);
+$('rnext').onclick = () => rgoto(R.si + 1);
+$('rdoc').addEventListener('click', e => {
+  const t = e.target.closest('.tally');
+  if (t) { const si = +t.dataset.t, s = rsecs()[si], n = (R.tally[si] || 0) >= s.count ? 0 : (R.tally[si] || 0) + 1; try { navigator.vibrate && navigator.vibrate(12) } catch (x) {} rtally(si, n); return }
+  if (G.rmode !== 'guide') return;
+  const l = e.target.closest('.rl'), sec = e.target.closest('.rs'); if (!sec) return;
+  R.on = true; rgoto(+sec.dataset.s, l ? +l.dataset.l : 0);
+});
+function rmodeUI() {
+  for (const b of $('rmode').children) b.setAttribute('aria-pressed', String(b.dataset.m === G.rmode));
+  const g = G.rmode === 'guide';
+  $('rdoc').className = G.rmode; $('rtrans').hidden = !g; $('rspdw').hidden = !g;
+  $('rhint').textContent = g ? '依速度逐字上色並自動捲動；遇到「觀想」或提示會停下，持咒 × N 會出現計數器（點螢幕任意處計數）。點任一行可從那裡開始。' : '自行捲動閱讀。需要持咒多遍的地方有計數按鈕，點一下加一遍。';
+  $('rspeed').value = G.rspeed; $('rspd').textContent = G.rspeed + ' 字/分';
+}
+$('rmode').onclick = e => { const b = e.target.closest('button'); if (!b) return; G.rmode = b.dataset.m; saveG(); if (G.rmode !== 'guide') rpause(); rmodeUI(); if (G.rmode === 'guide') rmark() };
+$('rspeed').oninput = () => { G.rspeed = +$('rspeed').value; $('rspd').textContent = G.rspeed + ' 字/分' };
+$('rspeed').onchange = () => saveG();
+function rstarUI() { const f = isFav(R.id); $('rstar').textContent = f ? '★' : '☆'; $('rstar').setAttribute('aria-pressed', String(f)); $('rstar').setAttribute('aria-label', f ? '從常用移除' : '加入常用'); $('rstar').dataset.tip = f ? '已在常用' : '加入常用' }
+$('rstar').onclick = () => { toggleFav(R.id); rstarUI(); tipFlash($('rstar')) };
+$('rretb').onclick = () => {
+  const r = R.ret; try { sessionStorage.removeItem('paw:ret') } catch (e) {}
+  if (!r) return; pendingResume = { seq: r.seq, si: r.si }; location.hash = r.seq;
+};
+async function reader(id) {
+  stopAll(); state = 'idle'; rstop();
+  for (const sec of ['home', 'editor', 'player']) $(sec).hidden = true;
+  $('reader').hidden = false; $('back').hidden = false; document.querySelector('main').classList.remove('tabsOn'); scrollTo(0, 0);
+  if (R.id !== id) { R.tally = {}; R.si = 0; R.li = 0; R.ci = 0; R.rep = 1; R.cnt = 0 }
+  R.id = id; PID = '';
+  const p = LIST.find(x => x.id === id);
+  R.M = await (await fetch(`data/${id}/manifest.json`)).json();
+  if (R.id !== id) return;
+  try { R.ret = JSON.parse(sessionStorage.getItem('paw:ret') || 'null') } catch (e) { R.ret = null }
+  $('rret').hidden = !R.ret; if (R.ret) $('rretb').textContent = `完成，回到「${R.ret.title}」›`;
+  $('rtitle').textContent = R.M.title || p.title; $('rsub').textContent = R.M.subtitle || ''; document.title = R.M.title || p.title;
+  rstarUI(); rrender(); rmodeUI(); if (G.rmode === 'guide') rmark(); rbtns();
+}
 function route() {
   const id = decodeURIComponent(location.hash.slice(1));
-  (id.startsWith('edit:') ? editor(id.slice(5)) : id ? player(id) : home()).catch(e => { $('go').textContent = '載入失敗'; $('sec').textContent = String(e) });
+  (id.startsWith('edit:') ? editor(id.slice(5)) : id ? openPractice(id) : home()).catch(e => { $('go').textContent = '載入失敗'; $('sec').textContent = String(e) });
 }
 $('back').onclick = () => { location.hash = $('editor').hidden ? '' : 'seq:' + EID };
 $('go').onclick = go;
@@ -747,6 +940,7 @@ $('next').onclick = next;
 $('stop').onclick = () => { stopAll(); state = 'idle'; idleView() };
 $('outline').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.read) { const si = +b.dataset.read; stopAll(); state = 'idle'; setBtns(); openRead(si); return }
   if (b.dataset.s) { playFrom(+b.dataset.s); scrollTo({ top: 0, behavior: 'smooth' }) }
   else if (b.dataset.p) setCount(b.dataset.c, +b.dataset.p);
 };
@@ -757,11 +951,15 @@ addEventListener('keydown', e => {
 });
 $('capmode').onclick = e => { const v = e.target.dataset.v; if (v) { G.caps = v === 'on'; ui() } };
 $('awake').onclick = () => { G.awake = !G.awake; ui(); wake(G.awake); tipFlash($('awake')) };
+$('rcopen').onclick = () => { if (cue) openRead(cue.si) };
+$('rcskip').onclick = () => { $('readcue').hidden = true; if (cue) resumeAfter(cue.si) };
+function resumeAfter(si) { if (fwd(si + 1) < 0) finish(); else playFrom(si + 1) }
 $('pstar').onclick = () => { toggleFav(PID); ui(); tipFlash($('pstar')) };
 $('offi').onclick = () => tipFlash($('offi'));
 $('upd').onclick = () => location.reload();
 for (const b of document.querySelectorAll('.lang button')) b.onclick = () => setScript(b.dataset.sc);
 if (G.script === 's') setScript('s');
 addEventListener('hashchange', route);
+if (/[?&]debug\b/.test(location.search)) window.__paw = { G: () => G, saveG, AUD, marks: () => marks, M: () => M, cursor, state: () => state };
 route();
 }
