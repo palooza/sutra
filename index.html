@@ -162,6 +162,10 @@ li.ei{border-bottom:1px solid var(--line);padding:4px 0}
 .erow{display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;margin-bottom:30px}
 #edel{border-color:#b0524a;color:#f0b0a8}
 #edel[data-armed="1"]{background:#b0524a;color:#fff}
+.capm{align-items:center}
+.tgl{position:relative;min-height:44px;font-size:15px;padding:0 16px;margin-left:auto}
+.tgl[aria-pressed=true]{background:#e7a92f2e;border-color:var(--gold2);color:var(--gold2)}
+.tgl[aria-pressed=false]{color:var(--dim);border-color:var(--line)}
 [hidden]{display:none!important}
 #transport{position:sticky;bottom:0;z-index:5;justify-content:center;background:linear-gradient(#151a3300,#151a33 35%);padding:18px 0 calc(12px + env(safe-area-inset-bottom));margin:0}
 @media(max-width:480px){.pc{grid-template-columns:48px minmax(0,1fr) auto;padding:12px;gap:12px}.pc .ic{width:48px;height:48px;font-size:21px}.pc .t{font-size:18px}}
@@ -236,10 +240,10 @@ li.ei{border-bottom:1px solid var(--line);padding:4px 0}
         <div class="bar"><b id="bar"></b></div>
       </div>
     </div>
-    <div class="seg capm" id="capmode"><button data-v="on" aria-pressed="true">逐字上色</button><button data-v="off" aria-pressed="false">只顯示文字</button></div>
+    <div class="seg capm"><span class="seg" id="capmode"><button data-v="on" aria-pressed="true">逐字上色</button><button data-v="off" aria-pressed="false">只顯示文字</button></span><button id="awake" class="tgl" aria-pressed="true" data-tip="播放時螢幕不會自動關閉">☀ 螢幕常亮</button></div>
     <h2>順序 <small>點任一段即從該段開始播放</small></h2>
     <ol id="outline"></ol>
-    <p class="hint">鍵盤：空白鍵暫停／繼續，← → 上一段／下一段。持咒段落：錄音中的最後一遍帶有結尾，永遠放在最後；其餘各遍依序重複。字幕時間為自動對齊。iPhone 請關閉靜音開關。</p>
+    <p class="hint">鍵盤：空白鍵暫停／繼續，← → 上一段／下一段。持咒段落：錄音中的最後一遍帶有結尾，永遠放在最後；其餘各遍依序重複。字幕時間為自動對齊。鎖定螢幕後仍會繼續播放，可在鎖定畫面暫停或切換段落。</p>
     <div class="play" id="transport">
       <button class="ic" id="prev" disabled aria-label="上一段" title="上一段"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="3" y="4" width="2.5" height="12"/><path d="M17 4v12L7 10z"/></svg></button>
       <button class="main" id="go" disabled>載入中…</button>

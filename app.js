@@ -28,7 +28,7 @@ function migrateV1(s) { // v1 kept one record per practice: paw:<id> = {startAt,
 function normG(s) {
   const counts = {};
   if (s.counts && typeof s.counts === 'object') for (const [p, c] of Object.entries(s.counts)) if (c && typeof c === 'object') counts[p] = { ...c };
-  return { v: SV, script: s.script === 's' ? 's' : 't', caps: s.caps !== false, tab: TABS.includes(s.tab) ? s.tab : '',
+  return { v: SV, script: s.script === 's' ? 's' : 't', caps: s.caps !== false, awake: s.awake !== false, tab: TABS.includes(s.tab) ? s.tab : '',
     favs: Array.isArray(s.favs) ? [...new Set(s.favs.filter(x => typeof x === 'string'))] : [], counts,
     seqs: Array.isArray(s.seqs) ? s.seqs.filter(q => q && typeof q.id === 'string' && /^u/.test(q.id)).map(q => ({ id: q.id, title: String(q.title || '我的儀軌'),
       items: Array.isArray(q.items) ? q.items.filter(it => it && typeof it.p === 'string').map(it => ({ k: String(it.k || newKey()), p: it.p })) : [] })) : [] };
@@ -59,7 +59,7 @@ function setCount(id, n) {
   const c = G.counts[PID] || (G.counts[PID] = {});
   if (n === s.count) delete c[id]; else c[id] = n;
   if (!Object.keys(c).length) delete G.counts[PID];
-  ui();
+  ui(); countsChanged();
 }
 const isFav = id => G.favs.includes(id);
 function toggleFav(id) { G.favs = isFav(id) ? G.favs.filter(x => x !== id) : [...G.favs, id]; saveG() }
@@ -302,7 +302,7 @@ function paint(sec, T, tb, end, key) {
     if (el) cap.style.transform = `translateY(${-Math.max(0, el.offsetTop - 118 + el.offsetHeight / 2)}px)`;
   }
 }
-const fmt = d => `${Math.floor(d / 60)}:${String(Math.round(d % 60)).padStart(2, '0')}`;
+const fmt = d => { d = Math.round(d); return `${Math.floor(d / 60)}:${String(d % 60).padStart(2, '0')}` };
 function outline() {
   let h = '', g = null, n = 0;
   M.sections.forEach((s, i) => {
@@ -342,27 +342,104 @@ function buildRuns(start) {
   }
   return runs;
 }
-function schedule(start) {
-  const runs = buildRuns(start); let t = ctx.currentTime + 0.15; tl = []; nodes = [];
+// ---------- playback engine ----------
+// Normal mode: the whole plan (all sections, current counts) is rendered offline into one audio
+// file and played by an <audio> element, so it keeps playing with the screen locked and shows
+// lock-screen controls. Very long plans (> 45 min) fall back to live Web Audio scheduling.
+const AUD = new Audio(); AUD.preload = 'auto'; AUD.setAttribute('playsinline', '');
+const MAXMEDIA = 45 * 60;
+let mode = 'media', media = null, renderJob = null, wl = null, lastMeta = '';
+const planKey = () => PID + '|' + JSON.stringify(G.counts[PID] || {});
+const now = () => mode === 'media' ? AUD.currentTime : ctx.currentTime;
+function layout(runs, t0) { // start time of each run, with a short crossfade at the joins
+  let t = t0; const out = [], tline = [];
   runs.forEach((r, k) => {
-    const d = r.to - r.from, src = ctx.createBufferSource(), g = ctx.createGain();
-    src.buffer = bufs[r.f]; src.connect(g).connect(ctx.destination);
-    const last = k === runs.length - 1, end = t + d;
+    const d = r.to - r.from, last = k === runs.length - 1;
+    out.push({ r, t, d, k });
+    for (const it of r.items) tline.push({ ...it, at: t + (it.from - r.from) });
+    t = t + d - (last ? 0 : XF);
+  });
+  return { list: out, tl: tline, end: t };
+}
+function place(ac, lay) {
+  const made = [];
+  for (const { r, t, d, k } of lay.list) {
+    const src = ac.createBufferSource(), g = ac.createGain(), end = t + d;
+    src.buffer = bufs[r.f]; src.connect(g).connect(ac.destination);
     g.gain.setValueAtTime(k ? 0 : 1, t); if (k) g.gain.linearRampToValueAtTime(1, t + XF);
     g.gain.setValueAtTime(1, end - XF); g.gain.linearRampToValueAtTime(0, end);
-    src.start(t, Math.max(0, r.from), d); nodes.push(src);
-    for (const it of r.items) tl.push({ ...it, at: t + (it.from - r.from) });
-    t = end - (last ? 0 : XF);
+    src.start(t, Math.max(0, r.from), d); made.push(src);
+  }
+  return made;
+}
+function wav(buf) {
+  const x = buf.getChannelData(0), n = x.length, v = new DataView(new ArrayBuffer(44 + n * 2)), rate = buf.sampleRate;
+  const w = (o, str) => { for (let i = 0; i < str.length; i++) v.setUint8(o + i, str.charCodeAt(i)) };
+  w(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); w(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+  v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); w(36, 'data'); v.setUint32(40, n * 2, true);
+  for (let i = 0, o = 44; i < n; i++, o += 2) { const s = Math.max(-1, Math.min(1, x[i])); v.setInt16(o, s < 0 ? s * 0x8000 : s * 0x7fff, true) }
+  return new Blob([v], { type: 'audio/wav' });
+}
+function render() { // -> media for the current counts, or null when the plan is too long (live mode)
+  const key = planKey();
+  if (media && media.key === key) return Promise.resolve(media);
+  if (renderJob && renderJob.key === key) return renderJob.p;
+  const p = (async () => {
+    const lay = layout(buildRuns(0), 0.05), total = lay.end + 0.3;
+    if (!lay.list.length || total > MAXMEDIA) return null;
+    const rate = total > 900 ? 22050 : 32000, OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const oc = new OAC(1, Math.ceil(total * rate), rate);
+    place(oc, lay);
+    const out = await oc.startRendering();
+    if (planKey() !== key) return render();
+    if (media) URL.revokeObjectURL(media.url);
+    media = { key, url: URL.createObjectURL(wav(out)), tl: lay.tl, dur: total };
+    return media;
+  })();
+  renderJob = { key, p }; p.finally(() => { if (renderJob && renderJob.p === p) renderJob = null });
+  return p;
+}
+function seekAudio(t) {
+  return new Promise(ok => {
+    const go = () => { try { AUD.currentTime = t } catch (e) {} ok() };
+    if (AUD.readyState >= 1) go(); else AUD.addEventListener('loadedmetadata', go, { once: true });
   });
-  tEnd = t;
+}
+const SILENT = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQIAAAAAAA==';
+async function wake(on) {
+  if (!('wakeLock' in navigator)) return;
+  if (on && G.awake && state === 'play' && document.visibilityState === 'visible') {
+    if (!wl) { try { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null }) } catch (e) {} }
+  } else if (wl) { try { await wl.release() } catch (e) {} wl = null }
+}
+document.addEventListener('visibilitychange', () => { wake(true); if (document.visibilityState === 'visible' && state !== 'idle') frame() });
+function cursor() {
+  const t = now(); let cur = null;
+  for (const e of tl) { if (e.at <= t + 0.02) cur = e; else break }
+  return cur;
+}
+function meta(cur) { // lock screen / notification: section, count, practice
+  if (!('mediaSession' in navigator) || !cur) return;
+  const s = M.sections[cur.si], key = cur.si + ':' + (cur.n || 0);
+  if (key === lastMeta) return; lastMeta = key;
+  const tc = x => G.script === 's' ? toS(x) : x;
+  navigator.mediaSession.metadata = new MediaMetadata({
+    title: tc(s.label + (s.kind === 'chant' ? `・${cur.n} / ${cur.N} 遍` : '')),
+    artist: tc(s.group ? `${s.group}・${M.title}` : M.title), album: tc('蘭老師儀軌'),
+    artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] });
+  posState();
+}
+function posState() {
+  if (mode !== 'media' || !('mediaSession' in navigator) || !navigator.mediaSession.setPositionState || !media) return;
+  try { navigator.mediaSession.setPositionState({ duration: media.dur, position: Math.min(media.dur, AUD.currentTime), playbackRate: 1 }) } catch (e) {}
 }
 function frame() {
-  const now = ctx.currentTime;
-  if (state === 'pause') { raf = requestAnimationFrame(frame); return }
-  if (now >= tEnd) { finish(); return }
-  let cur = null; for (const e of tl) { if (e.at <= now) cur = e; else break }
-  if (cur) {
-    const s = M.sections[cur.si], tb = cur.from + (now - cur.at);
+  cancelAnimationFrame(raf);
+  if (state === 'idle') return;
+  if (state === 'play' && now() >= tEnd - 0.02) { finish(); return }
+  const cur = cursor(); meta(cur);
+  if (cur && document.visibilityState === 'visible') {
+    const s = M.sections[cur.si], tb = cur.from + (now() - cur.at);
     $('sec').textContent = s.group ? `${s.group}・${s.label}` : s.label;
     for (const li of $('outline').children) li.classList.toggle('cur', +li.dataset.i === cur.si);
     if (s.kind === 'chant') {
@@ -380,7 +457,17 @@ function frame() {
   }
   raf = requestAnimationFrame(frame);
 }
-function stopAll() { for (const n of nodes) { try { n.stop() } catch (e) {} } nodes = []; cancelAnimationFrame(raf); if (ctx && ctx.state === 'running') ctx.suspend() }
+AUD.addEventListener('timeupdate', () => { if (state === 'play' && mode === 'media') { meta(cursor()); if (document.visibilityState !== 'visible' && AUD.currentTime >= tEnd - 0.05) finish() } });
+AUD.addEventListener('ended', () => { if (state === 'play' && mode === 'media') finish() });
+AUD.addEventListener('pause', () => { if (state === 'play' && mode === 'media' && !AUD.ended && !switching) { state = 'pause'; setBtns(); wake(false) } });
+AUD.addEventListener('play', () => { if (state === 'pause' && mode === 'media') { state = 'play'; setBtns(); wake(true); frame() } });
+let switching = false, unlocked = false;
+function stopAll() {
+  switching = true; AUD.pause(); switching = false;
+  for (const n of nodes) { try { n.stop() } catch (e) {} } nodes = [];
+  cancelAnimationFrame(raf); if (ctx && ctx.state === 'running') ctx.suspend();
+  wake(false);
+}
 function idleView() {
   const s = M.sections[M.order[0]] || { label: '尚無內容', text: '' };
   $('sec').textContent = s.group ? `${s.group}・${s.label}` : s.label; $('rec').textContent = ''; $('cnt').textContent = '—'; $('of').textContent = '準備'; $('bar').style.width = '0';
@@ -388,47 +475,84 @@ function idleView() {
   for (const li of $('outline').children) li.classList.remove('cur');
   setBtns();
 }
+let prepping = false;
 function setBtns() {
-  const ready = !!Object.keys(bufs).length;
+  const ready = !!Object.keys(bufs).length && !prepping;
   $('go').disabled = !ready;
   $('go').innerHTML = !ready ? $('go').innerHTML : state === 'play' ? '❚❚ 暫停' : state === 'pause' ? '▶ 繼續' : '▶ 開始';
   $('stop').disabled = state === 'idle'; $('prev').disabled = !ready; $('next').disabled = !ready;
 }
-function finish() { stopAll(); state = 'idle'; setBtns(); $('sec').textContent = '圓滿'; $('rec').textContent = ''; $('bar').style.width = '100%'; $('cnt').textContent = '圓滿'; $('of').textContent = ''; beads(1, 1); for (const li of $('outline').children) li.classList.remove('cur') }
-function curSection() {
-  if (state === 'idle' || !tl.length) return -1;
-  const now = ctx.currentTime; let cur = tl[0];
-  for (const e of tl) { if (e.at <= now) cur = e; else break }
-  return cur;
-}
-async function playFrom(si) {
+function finish() { stopAll(); state = 'idle'; setBtns(); $('sec').textContent = '圓滿'; $('rec').textContent = ''; $('bar').style.width = '100%'; $('cnt').textContent = '圓滿'; $('of').textContent = ''; beads(1, 1); for (const li of $('outline').children) li.classList.remove('cur'); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none' }
+function curSection() { return state === 'idle' || !tl.length ? -1 : (cursor() || tl[0]) }
+async function playFrom(si, offset) {
   if (!Object.keys(bufs).length) return;
+  // unlock the audio element inside the tap (iOS), before anything async
+  if (!unlocked) { if (!AUD.src) AUD.src = SILENT; AUD.play().then(() => { unlocked = true }).catch(() => {}) }
+  if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
   si = fwd(Math.max(0, si)); if (si < 0) return finish();
   stopAll();
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}
-  await ctx.resume(); schedule(si); state = 'play'; lastKey = ''; setBtns(); frame();
+  let m = null;
+  if (!media || media.key !== planKey()) { prepping = true; $('go').textContent = '準備音訊…'; setBtns() }
+  try { m = await render() } catch (e) { m = null }
+  prepping = false;
+  lastKey = ''; lastMeta = '';
+  if (m) {
+    mode = 'media'; tl = m.tl; tEnd = m.dur;
+    if (AUD.src !== m.url) AUD.src = m.url;
+    const e = tl.find(x => x.si === si);
+    await seekAudio(offset != null ? offset : e ? e.at : 0);
+    state = 'play';
+    try { await AUD.play() } catch (err) { state = 'pause' }
+  } else {
+    mode = 'live';
+    await ctx.resume();
+    const lay = layout(buildRuns(si), ctx.currentTime + 0.15);
+    nodes = place(ctx, lay); tl = lay.tl; tEnd = lay.end; state = 'play';
+  }
+  setBtns(); wake(true); frame(); posState();
   if ('mediaSession' in navigator) {
-    navigator.mediaSession.metadata = new MediaMetadata({ title: M.title, artist: '蘭老師', artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] });
-    try {
-      navigator.mediaSession.setActionHandler('play', () => { if (state === 'pause') go() });
-      navigator.mediaSession.setActionHandler('pause', () => { if (state === 'play') go() });
-      navigator.mediaSession.setActionHandler('previoustrack', prev);
-      navigator.mediaSession.setActionHandler('nexttrack', next);
-    } catch (e) {}
+    navigator.mediaSession.playbackState = state === 'play' ? 'playing' : 'paused';
+    const h = { play: () => { if (state === 'pause') go() }, pause: () => { if (state === 'play') go() }, previoustrack: prev, nexttrack: next,
+      seekto: d => { if (mode === 'media' && state !== 'idle') { AUD.currentTime = d.seekTime; posState(); frame() } } };
+    for (const [k, f] of Object.entries(h)) { try { navigator.mediaSession.setActionHandler(k, f) } catch (e) {} }
   }
 }
 async function go() {
   if (state === 'idle') return playFrom(M.order[0] ?? 0);
-  if (state === 'play') { await ctx.suspend(); state = 'pause' }
-  else { await ctx.resume(); state = 'play' }
-  setBtns();
+  if (state === 'play') {
+    state = 'pause';
+    if (mode === 'media') { switching = true; AUD.pause(); switching = false } else await ctx.suspend();
+    wake(false);
+  } else {
+    state = 'play';
+    if (mode === 'media') { if (media && media.key !== planKey()) return replan(); AUD.play().catch(() => { state = 'pause'; setBtns() }) } else await ctx.resume();
+    wake(true); frame();
+  }
+  if ('mediaSession' in navigator) navigator.mediaSession.playbackState = state === 'play' ? 'playing' : 'paused';
+  posState(); setBtns();
+}
+// counts changed during playback: re-render and continue at the same place
+async function replan() {
+  const was = state;
+  const m = await render(); if (!m || state === 'idle') return;
+  const c = cursor(); if (!c) return playFrom(M.order[0] ?? 0);
+  const off = now() - c.at;
+  const e = m.tl.find(x => x.si === c.si && (x.n || 0) === (c.n || 0)) || m.tl.find(x => x.si === c.si);
+  await playFrom(c.si, e ? e.at + Math.max(0, off) : undefined);
+  if (was === 'pause') go();
+}
+let replanT = 0;
+function countsChanged() {
+  if (state !== 'play' || mode !== 'media') { render().catch(() => {}); return }
+  clearTimeout(replanT); replanT = setTimeout(replan, 700);
 }
 function prev() {
   const c = curSection();
   if (c === -1) return playFrom(0);
   // within the first 3 s of a section: go to the previous one; otherwise restart this one
   const first = tl.find(e => e.si === c.si);
-  playFrom(ctx.currentTime - first.at < 3 ? Math.max(0, back(c.si - 1)) : c.si);
+  playFrom(now() - first.at < 3 ? Math.max(0, back(c.si - 1)) : c.si);
 }
 function next() {
   const c = curSection();
@@ -440,6 +564,7 @@ function next() {
 function ui() {
   outline(); $('cap').classList.toggle('off', !G.caps);
   for (const b of $('capmode').children) b.setAttribute('aria-pressed', String((b.dataset.v === 'on') === G.caps));
+  $('awake').setAttribute('aria-pressed', String(G.awake)); $('awake').hidden = !('wakeLock' in navigator);
   const f = isFav(PID); $('pstar').textContent = f ? '★' : '☆'; $('pstar').setAttribute('aria-pressed', String(f));
   $('pstar').setAttribute('aria-label', f ? '從常用移除' : '加入常用'); $('pstar').dataset.tip = f ? '已在常用' : '加入常用';
   saveG();
@@ -480,7 +605,7 @@ async function player(id) {
   for (const sec of ['home', 'editor']) $(sec).hidden = true;
   $('player').hidden = false; $('back').hidden = false; document.querySelector('main').classList.remove('tabsOn'); window.scrollTo(0, 0);
   bufs = {}; $('go').disabled = true; $('go').textContent = '載入中…'; $('stop').disabled = true; $('prev').disabled = true; $('next').disabled = true;
-  PID = id;
+  PID = id; if (media) { URL.revokeObjectURL(media.url); media = null } AUD.removeAttribute('src'); AUD.load(); mode = 'media';
   const isSeq = id.startsWith('seq:');
   if (isSeq) await loadList(); else loadList().catch(() => {});
   M = isSeq ? await seqManifest(id.slice(4)) : await practiceManifest(id);
@@ -500,7 +625,10 @@ async function player(id) {
   }
   if (PID !== id) return;
   for (const [k, path] of Object.entries(M.files)) bufs[k] = dec[path];
-  setBtns();
+  prepping = true; $('go').textContent = '準備音訊…'; setBtns();
+  try { await render() } catch (e) {}
+  if (PID !== id) return;
+  prepping = false; setBtns();
 }
 // ---------- 儀軌 editor ----------
 let EID = '';
@@ -565,6 +693,7 @@ addEventListener('keydown', e => {
   if (e.code === 'Space') { e.preventDefault(); go() } else if (e.key === 'ArrowLeft') prev(); else if (e.key === 'ArrowRight') next();
 });
 $('capmode').onclick = e => { const v = e.target.dataset.v; if (v) { G.caps = v === 'on'; ui() } };
+$('awake').onclick = () => { G.awake = !G.awake; ui(); wake(G.awake); tipFlash($('awake')) };
 $('pstar').onclick = () => { toggleFav(PID); ui(); tipFlash($('pstar')) };
 $('offi').onclick = () => tipFlash($('offi'));
 $('upd').onclick = () => location.reload();
