@@ -40,13 +40,14 @@ try { if (navigator.storage && navigator.storage.persist) navigator.storage.pers
 // backup: one small JSON file with favourites, my rituals, counts and preferences
 async function exportG() {
   const d = new Date(), name = `lan-sutra-backup-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.json`;
-  const blob = new Blob([JSON.stringify({ app: 'lan-sutra', ...G }, null, 1)], { type: 'application/json' });
+  const blob = new Blob([JSON.stringify({ app: 'lan-sutra', appVersion: self.APP_VERSION || '', exported: new Date().toISOString(), ...G }, null, 1)], { type: 'application/json' });
   try { const f = new File([blob], name, { type: 'application/json' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return } } catch (e) { if (e && e.name === 'AbortError') return }
   const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
 }
 async function importG(file) {
   let s; try { s = JSON.parse(await file.text()) } catch (e) { $('bakmsg').textContent = '無法讀取這個檔案。'; return }
   if (!s || typeof s !== 'object' || !('favs' in s || 'seqs' in s || 'counts' in s)) { $('bakmsg').textContent = '這不是本 App 的備份檔。'; return }
+  if ((s.v | 0) > SV) { $('bakmsg').textContent = `這個備份來自較新的版本（${s.appVersion || '?'}），請先更新 App 再還原。`; return }
   const n = normG(s.v ? s : { ...s, v: 2 });
   const ids = new Set(G.seqs.map(q => q.id));
   for (const q of n.seqs) if (!ids.has(q.id)) G.seqs.push(q); else Object.assign(G.seqs.find(x => x.id === q.id), q);
@@ -170,7 +171,7 @@ const seqInfo = q => { const n = q.items.filter(it => it.p).length, t = q.items.
 async function home() {
   try { sessionStorage.removeItem('paw:ret') } catch (e) {}
   stopAll(); state = 'idle'; M = null;
-  $('player').hidden = true; $('editor').hidden = true; $('reader').hidden = true; $('home').hidden = false; $('back').hidden = true; rstop(); document.querySelector('main').classList.add('tabsOn');
+  $('player').hidden = true; $('editor').hidden = true; $('reader').hidden = true; $('about').hidden = true; $('home').hidden = false; $('back').hidden = true; rstop(); document.querySelector('main').classList.add('tabsOn');
   await loadList();
   renderHome(); installHint(); offlineStatus();
   document.title = '蘭老師儀軌';
@@ -745,7 +746,7 @@ async function showNotes(el, pids) {
 }
 async function player(id) {
   stopAll(); state = 'idle'; resumeSi = -1; cue = null; $('readcue').hidden = true;
-  for (const sec of ['home', 'editor', 'reader']) $(sec).hidden = true; rstop();
+  for (const sec of ['home', 'editor', 'reader', 'about']) $(sec).hidden = true; rstop();
   $('player').hidden = false; $('back').hidden = false; document.querySelector('main').classList.remove('tabsOn'); window.scrollTo(0, 0);
   bufs = {}; $('go').disabled = true; $('go').textContent = '載入中…'; $('stop').disabled = true; $('prev').disabled = true; $('next').disabled = true;
   PID = id; if (media) { URL.revokeObjectURL(media.url); media = null } AUD.removeAttribute('src'); AUD.load(); mode = 'media';
@@ -788,7 +789,7 @@ function newSeq(from) {
 async function editor(id) {
   stopAll(); state = 'idle'; M = null;
   await loadList();
-  $('home').hidden = true; $('player').hidden = true; $('reader').hidden = true; $('editor').hidden = false; $('back').hidden = false; rstop();
+  $('home').hidden = true; $('player').hidden = true; $('reader').hidden = true; $('about').hidden = true; $('editor').hidden = false; $('back').hidden = false; rstop();
   document.querySelector('main').classList.remove('tabsOn'); scrollTo(0, 0);
   EID = id; const q = editing();
   if (!q) { location.hash = ''; return }
@@ -821,7 +822,15 @@ $('pedit').onclick = () => {
   location.hash = 'edit:' + (q.id.startsWith('u') ? q.id : newSeq(q).id);
 };
 
+function about() {
+  stopAll(); state = 'idle'; rstop(); PID = '';
+  for (const sec of ['home', 'editor', 'player', 'reader']) $(sec).hidden = true;
+  $('about').hidden = false; $('back').hidden = false; document.querySelector('main').classList.remove('tabsOn'); scrollTo(0, 0);
+  $('appver').textContent = self.APP_VERSION || ''; $('bakmsg').textContent = ''; document.title = '說明';
+  return Promise.resolve();
+}
 async function openPractice(id) {
+  if (id === 'about') return about();
   if (!id.startsWith('seq:')) { await loadList(); const p = LIST.find(x => x.id === id); if (p && p.kind === 'text') return reader(id) }
   return player(id);
 }
@@ -971,7 +980,7 @@ $('rretb').onclick = () => {
 };
 async function reader(id) {
   stopAll(); state = 'idle'; rstop();
-  for (const sec of ['home', 'editor', 'player']) $(sec).hidden = true;
+  for (const sec of ['home', 'editor', 'player', 'about']) $(sec).hidden = true;
   $('reader').hidden = false; $('back').hidden = false; document.querySelector('main').classList.remove('tabsOn'); scrollTo(0, 0);
   if (R.id !== id) { R.tally = {}; R.si = 0; R.li = 0; R.ci = 0; R.rep = 1; R.cnt = 0 }
   R.id = id; PID = '';
@@ -989,6 +998,7 @@ function route() {
   const id = decodeURIComponent(location.hash.slice(1));
   (id.startsWith('edit:') ? editor(id.slice(5)) : id ? openPractice(id) : home()).catch(e => { $('go').textContent = '載入失敗'; $('sec').textContent = String(e) });
 }
+$('infob').onclick = () => { location.hash = 'about' };
 $('back').onclick = () => { location.hash = $('editor').hidden ? '' : 'seq:' + EID };
 $('go').onclick = go;
 $('prev').onclick = prev;
