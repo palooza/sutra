@@ -22,5 +22,5 @@ for b in blocks:
 missing = [s['label'] for s in rec if s['id'] not in used]
 if missing: sys.exit(f'recorded sections not found in the text: {missing}')
 m['sections'] = out
-json.dump(m, open(path, 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
+json.dump(m, open(path, 'w', encoding='utf-8'), ensure_ascii=False)
 print(pid, len(rec), 'recorded +', n, 'text-only sections')
