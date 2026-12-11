@@ -82,25 +82,105 @@ li input{font:inherit;font-size:16px;width:76px;min-height:40px;border-radius:10
 .presets{display:flex;gap:4px}
 .presets button{min-height:36px;padding:0 10px;font-size:13px}
 .ctl{display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:0 6px 8px 44px}
+/* toolbar, tooltips */
+.bar0{display:flex;align-items:center;gap:6px;margin-bottom:10px;min-height:44px}
+.bar0 .sp{flex:1}
+.tb{position:relative;min-height:40px;min-width:40px;padding:0 8px;display:inline-grid;place-content:center;border-color:transparent;color:var(--dim)}
+.tb:hover{color:var(--ink)}
+.tb svg{display:block}
+#upd{color:var(--gold2)}
+#upd::before{content:"";position:absolute;top:7px;right:7px;width:8px;height:8px;border-radius:50%;background:#e2483d;box-shadow:0 0 0 2px var(--bg)}
+.lang{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.lang button{min-height:34px;padding:0 10px;border:0;border-radius:0;font-size:14px;color:var(--dim)}
+.lang button[aria-pressed=true]{background:var(--ink);color:#1b1630}
+[data-tip]:hover::after,[data-tip]:focus-visible::after,[data-tip].tip-on::after{content:attr(data-tip);position:absolute;top:calc(100% + 6px);right:0;white-space:nowrap;background:#05071acc;border:1px solid var(--line);color:var(--ink);font:13px/1.4 var(--sans);padding:6px 10px;border-radius:8px;z-index:30;pointer-events:none}
+/* home tabs */
+.pane{min-height:50vh}
+.lib{list-style:none;padding:0;border:0}
+.pcw{display:flex;align-items:center;gap:6px;border:0;padding:0}
+.pcw .pc{flex:1}
+.star{min-height:44px;min-width:44px;padding:0;border-color:transparent;font-size:22px;color:var(--dim);line-height:1}
+.star[aria-pressed=true]{color:var(--gold2)}
+.grip{min-height:44px;min-width:36px;padding:0;border-color:transparent;color:var(--dim);font-size:22px;touch-action:none;cursor:grab}
+.pcw.drag{position:relative;z-index:5;opacity:.92}
+.pcw.drag .pc{border-color:var(--gold);background:#2b3468;box-shadow:0 10px 30px #0008}
+.empty{color:var(--dim);font-size:15px;padding:24px 4px}
+.tiny{color:var(--dim);font-size:13px;margin:10px 4px 0}
+#tabs{position:fixed;left:0;right:0;bottom:0;z-index:10;display:flex;justify-content:center;gap:4px;background:#10142aee;backdrop-filter:blur(8px);-webkit-backdrop-filter:blur(8px);border-top:1px solid var(--line);padding:6px 8px calc(6px + env(safe-area-inset-bottom))}
+#tabs button{flex:0 1 140px;min-height:54px;border:0;border-radius:12px;display:grid;place-items:center;gap:0;padding:4px 0;font-size:13px;color:var(--dim)}
+#tabs button b{font:400 20px/1 var(--sans)}
+#tabs button[aria-selected=true]{color:var(--gold2);background:#ffffff0d}
+main.tabsOn{padding-bottom:110px}
+/* calendar */
+.calh{display:flex;align-items:center;gap:8px;margin:6px 0 10px}
+.calh h2{flex:1;text-align:center;margin:0}
+.calh h2 small{display:block;margin:2px 0 0}
+.calh button{min-width:48px;padding:0;font-size:22px}
+.today{background:#ffffff0c;border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:12px;font-size:15px}
+.today b{color:var(--gold2);font-weight:700}
+.grid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px}
+.grid .wd{text-align:center;font-size:12px;color:var(--dim);padding:2px 0}
+.grid .d{border-radius:10px;padding:6px 2px 5px;text-align:center;background:#ffffff08;border:1px solid transparent;min-height:56px}
+.grid .d .w{font-size:16px;font-weight:600;display:block}
+.grid .d .t{font-size:11px;color:var(--dim);display:block;white-space:nowrap}
+.grid .d.g{background:#2f7d4f40;border-color:#5fbf86}
+.grid .d.g .t{color:#a8e6bf}
+.grid .d.b{background:#7a2a2a33}
+.grid .d.b .t{color:#e3a19a}
+.grid .d.x{background:#e7a92f22;border-color:#e7a92f88}
+.grid .d.now{outline:2px solid var(--gold2);outline-offset:1px}
+.legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--dim);margin:12px 0}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}
+.cnote{font-size:15px;margin:0 0 10px}
+.cnote b{color:var(--gold2)}
+.src{font-size:12px;color:var(--dim)}
+.ph{display:flex;align-items:flex-start;gap:8px}
+.ph h1{flex:1}
 [hidden]{display:none!important}
 #transport{position:sticky;bottom:0;z-index:5;justify-content:center;background:linear-gradient(#151a3300,#151a33 35%);padding:18px 0 calc(12px + env(safe-area-inset-bottom));margin:0}
+@media(max-width:480px){.pc{grid-template-columns:48px minmax(0,1fr) auto;padding:12px;gap:12px}.pc .ic{width:48px;height:48px;font-size:21px}.pc .t{font-size:18px}}
 @media(max-width:600px){.stage{grid-template-columns:1fr}.ring{width:min(190px,60vw);margin:0 auto}}
 @media(prefers-reduced-motion:reduce){.cap{transition:none}}
 </style>
 </head>
 <body>
 <main>
+  <div class="bar0">
+    <button class="back" id="back" hidden>← 返回</button><span class="sp"></span>
+    <button class="tb" id="upd" hidden data-tip="有新版本，點一下更新" aria-label="有新版本，點一下更新"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M16 10a6 6 0 1 1-2-4.5"/><path d="M15 2.5v3.6h-3.6"/></svg></button>
+    <button class="tb" id="offi" data-tip="正在下載，以便離線使用" aria-label="正在下載，以便離線使用"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 17h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 6 9.5 3.75 3.75 0 0 0 6 17z"/><path id="offmark" d="M11 10v5m-2.2-2.2L11 15l2.2-2.2"/></svg></button>
+    <span class="lang" role="group" aria-label="文字"><button data-sc="t" aria-pressed="true">繁</button><button data-sc="s" aria-pressed="false">简</button></span>
+  </div>
   <section id="home">
     <h1>蘭老師儀軌</h1>
     <p class="sub">咒語與儀軌練習・可離線使用</p>
-    <div class="lib" id="lib"></div>
-    <p class="status" id="off"></p>
-    <p class="hint" id="install"></p>
+    <div class="pane" id="p-fav" hidden>
+      <ol class="lib" id="favs"></ol>
+      <p class="empty" id="favEmpty">還沒有常用的練習。到「全部」點 ☆ 加入。</p>
+      <p class="tiny" id="favHint">按住 ≡ 拖動可調整順序。</p>
+    </div>
+    <div class="pane" id="p-all" hidden>
+      <ol class="lib" id="lib"></ol>
+      <p class="hint" id="install"></p>
+    </div>
+    <div class="pane" id="p-cal" hidden>
+      <div class="today" id="ctoday"></div>
+      <div class="calh"><button id="cprev" aria-label="上個月">‹</button><h2 id="ctitle"></h2><button id="cnext" aria-label="下個月">›</button></div>
+      <div class="grid" id="cgrid"></div>
+      <div class="legend"><span><i style="background:#5fbf86"></i>宜施放龍王食子</span><span><i style="background:#b0524a"></i>不宜</span><span><i style="background:#e7a92f"></i>原文宜、不宜皆列</span></div>
+      <p class="cnote" id="cnote"></p>
+      <p><a href="#longwang" style="color:var(--gold2)">打開龍王法 ›</a></p>
+      <p class="src">日期依班禪・善慧法幢所著施放龍王食子日期；藏曆以浦派（Phugpa）曆算推算，閏月同樣標示。</p>
+    </div>
+    <nav id="tabs" role="tablist">
+      <button role="tab" data-t="fav" aria-selected="false"><b>★</b>常用</button>
+      <button role="tab" data-t="all" aria-selected="false"><b>☰</b>全部</button>
+      <button role="tab" data-t="cal" aria-selected="false"><b>◷</b>藏曆</button>
+    </nav>
   </section>
 
   <section id="player" hidden>
-    <div class="top"><button class="back" id="back">← 返回</button></div>
-    <h1 id="ptitle"></h1>
+    <div class="ph"><h1 id="ptitle"></h1><button class="star" id="pstar" aria-pressed="false" aria-label="加入常用" data-tip="加入常用">☆</button></div>
     <p class="sub" id="psub"></p>
     <div class="stage">
       <div class="ring" aria-live="polite">
@@ -125,6 +205,8 @@ li input{font:inherit;font-size:16px;width:76px;min-height:40px;border-radius:10
     </div>
   </section>
 </main>
+<script src="t2s.js"></script>
+<script src="lib/tibetan-date.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

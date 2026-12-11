@@ -1,21 +1,129 @@
 {
 const $ = id => document.getElementById(id);
 const PUN = '，。、！？；：', XF = 0.04;
-let LIST = [], M = null, PID = '', S = null, ctx = null, bufs = {}, nodes = [], tl = [], raf = 0, state = 'idle', tEnd = 0, lastKey = '', lastLine = -1;
+let LIST = [], M = null, PID = '', ctx = null, bufs = {}, nodes = [], tl = [], raf = 0, state = 'idle', tEnd = 0, lastKey = '', lastLine = -1;
 
-if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').then(() => offlineStatus()).catch(() => {});
+// ---------- settings ----------
+// One versioned record in localStorage. Everything is keyed by stable practice / section ids,
+// chant counts are stored only when they differ from the recording, and anything that no longer
+// matches the current practices is dropped when it is loaded.
+const SKEY = 'paw:settings', SV = 2, TABS = ['fav', 'all', 'cal'];
+const G = loadG();
+function loadG() {
+  let s = null;
+  try { s = JSON.parse(localStorage.getItem(SKEY)) } catch (e) {}
+  if (!s || typeof s !== 'object') s = { v: 1 };
+  if ((s.v | 0) < 2) s = migrateV1(s);
+  return normG(s);
+}
+function migrateV1(s) { // v1 kept one record per practice: paw:<id> = {startAt, caps, counts}
+  const out = { ...s, v: 2, counts: {} };
+  for (const k of Object.keys(localStorage)) {
+    if (!k.startsWith('paw:') || k === SKEY) continue;
+    try { const o = JSON.parse(localStorage.getItem(k)); if (o && o.counts) out.counts[k.slice(4)] = o.counts; if (o && o.caps === false) out.caps = false } catch (e) {}
+    try { localStorage.removeItem(k) } catch (e) {}
+  }
+  return out;
+}
+function normG(s) {
+  const counts = {};
+  if (s.counts && typeof s.counts === 'object') for (const [p, c] of Object.entries(s.counts)) if (c && typeof c === 'object') counts[p] = { ...c };
+  return { v: SV, script: s.script === 's' ? 's' : 't', caps: s.caps !== false, tab: TABS.includes(s.tab) ? s.tab : '',
+    favs: Array.isArray(s.favs) ? [...new Set(s.favs.filter(x => typeof x === 'string'))] : [], counts };
+}
+function saveG() { try { localStorage.setItem(SKEY, JSON.stringify(G)) } catch (e) {} }
+function pruneToList() { // drop favourites / counts of practices that no longer exist
+  const ids = new Set(LIST.map(p => p.id));
+  G.favs = G.favs.filter(i => ids.has(i));
+  for (const k of Object.keys(G.counts)) if (!ids.has(k)) delete G.counts[k];
+  saveG();
+}
+function pruneToManifest() { // drop counts for sections that are gone, bad values, or values equal to the recording
+  const c = G.counts[PID]; if (!c) return;
+  for (const k of Object.keys(c)) {
+    const s = M.sections.find(x => x.id === k && x.kind === 'chant'), n = Math.round(+c[k]);
+    if (!s || !(n >= 1 && n <= 1080) || n === s.count) delete c[k]; else c[k] = n;
+  }
+  if (!Object.keys(c).length) delete G.counts[PID];
+  saveG();
+}
+const countOf = s => (G.counts[PID] || {})[s.id] || s.count;
+function setCount(id, n) {
+  const s = M.sections.find(x => x.id === id); if (!s) return;
+  n = Math.max(1, Math.min(1080, Math.round(+n || 1)));
+  const c = G.counts[PID] || (G.counts[PID] = {});
+  if (n === s.count) delete c[id]; else c[id] = n;
+  if (!Object.keys(c).length) delete G.counts[PID];
+  ui();
+}
+const isFav = id => G.favs.includes(id);
+function toggleFav(id) { G.favs = isFav(id) ? G.favs.filter(x => x !== id) : [...G.favs, id]; saveG() }
 
+// ---------- 繁 / 简 ----------
+// Pages are written in Traditional; when 简 is chosen every text node and label is converted
+// character by character (1:1, so caption timing is unaffected). Originals are kept to switch back.
+const ORIG = new WeakMap(), ATTRS = ['aria-label', 'title', 'data-tip'];
+const toS = t => t.replace(/[㐀-鿿豈-﫿]/g, c => (window.T2S || {})[c] || c);
+function convNode(n) {
+  if (n.nodeType === 3) { const v = n.nodeValue, w = toS(v); if (w !== v) { if (!ORIG.has(n)) ORIG.set(n, v); n.nodeValue = w } return }
+  if (n.nodeType !== 1 || n.id === 'cap') return;
+  convAttrs(n);
+  for (const c of n.childNodes) convNode(c);
+}
+function convAttrs(n) {
+  for (const a of ATTRS) {
+    const v = n.getAttribute(a); if (!v) continue;
+    const w = toS(v); if (w === v) continue;
+    const o = ORIG.get(n) || {}; if (!(a in o)) o[a] = v; ORIG.set(n, o); n.setAttribute(a, w);
+  }
+}
+function restore(n) {
+  if (n.nodeType === 3) { const o = ORIG.get(n); if (o !== undefined && toS(o) === n.nodeValue) n.nodeValue = o; return }
+  if (n.nodeType !== 1) return;
+  const o = ORIG.get(n); if (o) for (const [a, v] of Object.entries(o)) if (n.getAttribute(a) === toS(v)) n.setAttribute(a, v);
+  for (const c of n.childNodes) restore(c);
+}
+new MutationObserver(ms => {
+  if (G.script !== 's') return;
+  for (const m of ms) {
+    if (m.type === 'childList') m.addedNodes.forEach(convNode);
+    else if (m.type === 'characterData') convNode(m.target);
+    else if (m.target.closest && !m.target.closest('#cap')) convAttrs(m.target);
+  }
+}).observe(document.documentElement, { subtree: true, childList: true, characterData: true, attributes: true, attributeFilter: ATTRS });
+function setScript(sc) {
+  G.script = sc; saveG();
+  document.documentElement.lang = sc === 's' ? 'zh-Hans' : 'zh-Hant';
+  if (sc === 's') convNode(document.documentElement); else restore(document.documentElement);
+  for (const b of document.querySelectorAll('.lang button')) b.setAttribute('aria-pressed', String(b.dataset.sc === sc));
+  if (M && !$('player').hidden) { lastKey = ''; lastLine = -1; if (state === 'idle') idleView() }
+}
+
+// ---------- service worker: offline status + update indicator ----------
+if ('serviceWorker' in navigator) {
+  const hadCtrl = !!navigator.serviceWorker.controller;
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtrl) $('upd').hidden = false });
+  navigator.serviceWorker.register('sw.js').then(reg => {
+    offlineStatus();
+    const check = () => reg.update().catch(() => {});
+    document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check() });
+    setInterval(check, 3600e3);
+  }).catch(() => {});
+}
 async function offlineStatus() {
-  if (!('caches' in window)) return;
+  if (!('caches' in window) || !LIST.length) return;
   let ok = 0;
   for (const p of LIST) {
     let all = true;
     for (const f of p.files) if (!(await caches.match(`data/${p.id}/${f}`))) all = false;
     if (all) ok++;
   }
-  $('off').textContent = ok === LIST.length && LIST.length ? '✓ 全部練習已下載，可離線使用。' : '正在下載練習，以便離線使用…';
-  if (ok < LIST.length) setTimeout(offlineStatus, 3000);
+  const done = ok === LIST.length, tip = done ? '全部練習已下載，可離線使用' : `正在下載，以便離線使用（${ok}/${LIST.length}）`;
+  $('offi').dataset.tip = tip; $('offi').setAttribute('aria-label', tip);
+  $('offmark').setAttribute('d', done ? 'M8 12.5l2.2 2.2L14.5 10' : 'M11 10v5m-2.2-2.2L11 15l2.2-2.2');
+  if (!done) setTimeout(offlineStatus, 3000);
 }
+function tipFlash(el) { el.classList.add('tip-on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('tip-on'), 2500) }
 function installHint() {
   const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
@@ -25,22 +133,119 @@ function installHint() {
   $('install').hidden = standalone;
 }
 
-// ---------- library ----------
+// ---------- home: 常用 / 全部 / 藏曆 ----------
+const card = p => `<a class="pc" href="#${p.id}"><span class="ic">${esc(p.title[0])}</span>
+    <span><span class="t">${esc(p.title)}</span><br><span class="s">${esc(p.subtitle)}</span></span><span class="go">›</span></a>`;
+const starBtn = p => `<button class="star" data-fav="${p.id}" aria-pressed="${isFav(p.id)}" aria-label="${isFav(p.id) ? '從常用移除' : '加入常用'}">${isFav(p.id) ? '★' : '☆'}</button>`;
+async function loadList() { if (!LIST.length) { LIST = await (await fetch('practices.json')).json(); pruneToList(); offlineStatus() } }
 async function home() {
-  stopAll(); state = 'idle';
-  $('player').hidden = true; $('home').hidden = false;
-  if (!LIST.length) LIST = await (await fetch('practices.json')).json();
-  $('lib').innerHTML = LIST.map(p => `<a class="pc" href="#${p.id}"><span class="ic">${esc(p.title[0])}</span>
-    <span><span class="t">${esc(p.title)}</span><br><span class="s">${esc(p.subtitle)}</span></span><span class="go">›</span></a>`).join('');
-  installHint(); offlineStatus();
+  stopAll(); state = 'idle'; M = null;
+  $('player').hidden = true; $('home').hidden = false; $('back').hidden = true; document.querySelector('main').classList.add('tabsOn');
+  await loadList();
+  renderHome(); installHint(); offlineStatus();
   document.title = '蘭老師儀軌';
+}
+function renderHome() {
+  if (!G.tab) G.tab = G.favs.length ? 'fav' : 'all';
+  const tab = G.tab;
+  for (const b of $('tabs').children) b.setAttribute('aria-selected', String(b.dataset.t === tab));
+  for (const t of TABS) $('p-' + t).hidden = t !== tab;
+  const favs = G.favs.map(id => LIST.find(p => p.id === id)).filter(Boolean);
+  $('favs').innerHTML = favs.map(p => `<li class="pcw" data-id="${p.id}"><button class="grip" aria-label="拖動或用方向鍵調整順序">≡</button>${card(p)}${starBtn(p)}</li>`).join('');
+  $('favEmpty').hidden = favs.length > 0; $('favHint').hidden = favs.length < 2;
+  $('lib').innerHTML = LIST.map(p => `<li class="pcw">${card(p)}${starBtn(p)}</li>`).join('');
+  if (tab === 'cal') calendar();
+}
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { G.tab = b.dataset.t; saveG(); renderHome(); scrollTo(0, 0) } };
+$('home').addEventListener('click', e => {
+  const b = e.target.closest('.star[data-fav]'); if (!b) return;
+  toggleFav(b.dataset.fav); renderHome();
+});
+// drag to reorder favourites (pointer events: mouse, touch and pen), arrow keys on the handle
+(() => {
+  const list = $('favs');
+  const commit = () => { G.favs = [...list.children].map(li => li.dataset.id); saveG() };
+  list.addEventListener('pointerdown', e => {
+    const h = e.target.closest('.grip'); if (!h) return;
+    e.preventDefault();
+    const li = h.closest('li'), off = e.clientY - li.getBoundingClientRect().top;
+    li.classList.add('drag');
+    const move = ev => {
+      const y = ev.clientY, prev = li.previousElementSibling, next = li.nextElementSibling;
+      if (prev) { const r = prev.getBoundingClientRect(); if (y < r.top + r.height / 2) list.insertBefore(li, prev) }
+      if (next) { const r = next.getBoundingClientRect(); if (y > r.top + r.height / 2) list.insertBefore(next, li) }
+      li.style.transform = ''; li.style.transform = `translateY(${y - off - li.getBoundingClientRect().top}px)`;
+    };
+    // listen on window: moving the row in the DOM would drop pointer capture
+    const up = () => { removeEventListener('pointermove', move); removeEventListener('pointerup', up); removeEventListener('pointercancel', up); li.style.transform = ''; li.classList.remove('drag'); commit() };
+    addEventListener('pointermove', move); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  });
+  list.addEventListener('keydown', e => {
+    const h = e.target.closest('.grip'); if (!h || !['ArrowUp', 'ArrowDown'].includes(e.key)) return;
+    e.preventDefault(); const li = h.closest('li');
+    if (e.key === 'ArrowUp' && li.previousElementSibling) list.insertBefore(li, li.previousElementSibling);
+    if (e.key === 'ArrowDown' && li.nextElementSibling) list.insertBefore(li.nextElementSibling, li);
+    h.focus(); commit();
+  });
+})();
+
+// ---------- 藏曆: 施放龍王食子 dates ----------
+const NAGA = {
+  1: { g: [7, 9, 14, 16, 25], b: [2, 8, 15, 23], n: '聽法行法之時，宜' },
+  2: { g: [7, 10, 13, 21], b: [2, 15, 16, 22, 30], n: '為甦醒時，若施放龍王食子，一切皆為自他所役使' },
+  3: { g: [12, 22, 25], b: [8, 15], n: '為龍商議時，若施放龍王食子，食物現為甘露，自他二者獲得大印' },
+  4: { g: [11, 16, 23, 25, 30], b: [1, 7, 9, 10, 15], n: '為龍守護戒時，若施放龍王食子，一切龍皆作助伴；不宜之日施放，食物觀為毒，忌' },
+  5: { g: [1, 7, 19, 23, 25], b: [6, 9], n: '為作事業時，若施放龍王食子，助益施予悉地；不宜之日，食物觀為血液' },
+  6: { g: [18, 25, 29, 30], b: [6, 19, 23], n: '為尋糧食時' },
+  7: { g: [1, 11, 16, 21, 23, 29], b: [9, 10, 19], n: '為收攝谷精時，若施放龍王食子，能脫饑饉劫' },
+  8: { g: [2, 8, 12, 27, 29], b: [1, 2, 18, 19], n: '為穿衣時，施放龍王食子，將出生衣服圓滿的悉地' },
+  9: { g: [2, 12, 17], b: [6, 16, 26], n: '為收攝樹精時，若施放龍王食子，具足受用；不宜之日施放，產生觀食物為熾然的火焰之毒，忌' },
+  10: { g: [], b: [], n: '諸龍睡眠，無宜或不宜，若施放龍王食子，無利無害' },
+  11: { g: [1, 9, 12, 21], b: [], n: '為作事業時；無不宜' },
+  12: { g: [2, 8, 16, 17, 19], b: [21, 25], n: '為攝食守戒時' },
+};
+const CN = '〇一二三四五六七八九十';
+const cnNum = n => n <= 10 ? CN[n] : n < 20 ? '十' + CN[n - 10] : n % 10 ? CN[Math.floor(n / 10)] + '十' + CN[n % 10] : CN[n / 10] + '十';
+const cnDay = n => n <= 10 ? '初' + CN[n] : cnNum(n);
+const ANIMAL = { Mouse: '鼠', Rat: '鼠', Ox: '牛', Tiger: '虎', Rabbit: '兔', Hare: '兔', Dragon: '龍', Snake: '蛇', Horse: '馬', Sheep: '羊', Monkey: '猴', Bird: '雞', Rooster: '雞', Dog: '狗', Pig: '豬' };
+const ELEM = { Wood: '木', Fire: '火', Earth: '土', Iron: '鐵', Water: '水' };
+const ymd = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+const dayAt = (str, k) => { const [y, m, d] = str.split('-').map(Number); return ymd(new Date(y, m - 1, d + k, 12)) };
+const kind = (m, d) => { const r = NAGA[m] || { g: [], b: [] }, g = r.g.includes(d), b = r.b.includes(d); return g && b ? 'x' : g ? 'g' : b ? 'b' : '' };
+const WK = '日一二三四五六';
+let calStart = '';
+function calendar() {
+  const TC = window.tibetanCalendarCalculator; if (!TC) { $('ctoday').textContent = '藏曆無法載入。'; return }
+  const today = ymd(new Date()), td = new TC.TibetanDate(today + 'T12:00:00');
+  const mon = new TC.TibetanMonth((calStart || today) + 'T12:00:00'); mon.getDays();
+  // next favourable day from today
+  let nx = null;
+  for (let i = 0; i < 400 && !nx; i++) {
+    const w = dayAt(today, i), t = new TC.TibetanDate(w + 'T12:00:00');
+    if (kind(t.month, t.date) === 'g') nx = { w, t };
+  }
+  const tk = kind(td.month, td.date);
+  $('ctoday').innerHTML = `今天是藏曆 <b>${td.monthObj.isLeapMonth ? '閏' : ''}${cnNum(td.month)}月${cnDay(td.date)}</b>${tk === 'g' ? '，<b>宜</b>施放龍王食子。' : tk === 'b' ? '，不宜施放龍王食子。' : '。'}`
+    + (nx && tk !== 'g' ? `<br>下一個吉日：<b>${+nx.w.slice(5, 7)}月${+nx.w.slice(8)}日（週${WK[new Date(nx.w + 'T12:00:00').getDay()]}）</b>，藏曆${cnNum(nx.t.month)}月${cnDay(nx.t.date)}` : '');
+  const y = mon.yearObj;
+  $('ctitle').innerHTML = `藏曆${mon.isLeapMonth ? '閏' : ''}${cnNum(mon.month)}月<small>${y.tibYearNum} 年・${ELEM[y.element] || ''}${ANIMAL[y.animal] || ''}年・西曆 ${mon.startDateStr.slice(5).replace('-', '/')} – ${mon.endDateStr.slice(5).replace('-', '/')}</small>`;
+  const first = new Date(mon.startDateStr + 'T12:00:00').getDay();
+  let h = [...WK].map(c => `<div class="wd">${c}</div>`).join('') + '<div></div>'.repeat(first);
+  const have = new Set();
+  for (const d of mon.days) {
+    const w = ymd(d.westernDate), k = kind(mon.month, d.date); have.add(d.date);
+    h += `<div class="d ${k}${w === today ? ' now' : ''}" title="藏曆${cnDay(d.date)}"><span class="w">${+w.slice(8)}</span><span class="t">${cnDay(d.date)}</span></div>`;
+  }
+  $('cgrid').innerHTML = h;
+  const r = NAGA[mon.month], skipped = [...r.g].filter(d => !have.has(d));
+  $('cnote').innerHTML = `<b>${cnNum(mon.month)}月</b>：${r.g.length ? `${r.g.map(cnDay).join('、')}日，` : ''}${r.n}。${r.b.length ? `不宜：${r.b.map(cnDay).join('、')}日。` : ''}`
+    + (skipped.length ? `<br>本月藏曆缺${skipped.map(cnDay).join('、')}日（曆算跳過）。` : '');
+  $('cprev').onclick = () => { calStart = dayAt(mon.startDateStr, -1); calendar() };
+  $('cnext').onclick = () => { calStart = dayAt(mon.endDateStr, 1); calendar() };
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ---------- player ----------
-function loadS() { try { return Object.assign({ startAt: 0, caps: true, counts: {} }, JSON.parse(localStorage.getItem('paw:' + PID) || '{}')) } catch (e) { return { startAt: 0, caps: true, counts: {} } } }
-function save() { try { localStorage.setItem('paw:' + PID, JSON.stringify(S)) } catch (e) {} }
-
 // on = number of beads lit (the current chant counts as lit)
 function beads(on, total) {
   const k = Math.max(1, Math.min(total, 108)), R = 86, lit = total <= 108 ? on : Math.ceil(on / total * 108);
@@ -83,13 +288,12 @@ function paint(sec, T, tb, end, key) {
     if (el) cap.style.transform = `translateY(${-Math.max(0, el.offsetTop - 118 + el.offsetHeight / 2)}px)`;
   }
 }
-const countOf = s => S.counts[s.id] || s.count;
 const fmt = d => `${Math.floor(d / 60)}:${String(Math.round(d % 60)).padStart(2, '0')}`;
 function outline() {
   $('outline').innerHTML = M.sections.map((s, i) => `<li data-i="${i}">
     <button class="row" data-s="${i}" aria-label="從「${esc(s.label)}」開始播放"><span class="no">${i + 1}</span>
     <span class="nm">${esc(s.label)}<small>${s.kind === 'chant' ? `錄音 ${s.count} 遍・本次 ${countOf(s)} 遍` : fmt(s.end - s.start)}</small></span><span class="pl">▶</span></button>
-    ${s.kind === 'chant' ? `<span class="ctl"><span class="presets">${[7, 21, 108].map(n => `<button data-p="${n}" data-c="${s.id}" aria-pressed="${countOf(s) === n}">${n}</button>`).join('')}</span><input type="number" inputmode="numeric" min="1" max="1080" value="${countOf(s)}" data-c="${s.id}" aria-label="${esc(s.label)}次數"> 遍</span>` : ''}</li>`).join('');
+    ${s.kind === 'chant' ? `<span class="ctl"><span class="presets">${[...new Set([s.count, 7, 21, 108])].map(n => `<button data-p="${n}" data-c="${s.id}" aria-pressed="${countOf(s) === n}"${n === s.count ? ' title="錄音原本的遍數"' : ''}>${n === s.count ? '原 ' + n : n}</button>`).join('')}</span><input type="number" inputmode="numeric" min="1" max="1080" value="${countOf(s)}" data-c="${s.id}" aria-label="${esc(s.label)}次數"> 遍</span>` : ''}</li>`).join('');
 }
 function buildRuns(start) {
   const items = [];
@@ -206,9 +410,11 @@ function next() {
   playFrom(c.si + 1);
 }
 function ui() {
-  outline(); $('cap').classList.toggle('off', !S.caps);
-  for (const b of $('capmode').children) b.setAttribute('aria-pressed', String((b.dataset.v === 'on') === S.caps));
-  save();
+  outline(); $('cap').classList.toggle('off', !G.caps);
+  for (const b of $('capmode').children) b.setAttribute('aria-pressed', String((b.dataset.v === 'on') === G.caps));
+  const f = isFav(PID); $('pstar').textContent = f ? '★' : '☆'; $('pstar').setAttribute('aria-pressed', String(f));
+  $('pstar').setAttribute('aria-label', f ? '從常用移除' : '加入常用'); $('pstar').dataset.tip = f ? '已在常用' : '加入常用';
+  saveG();
 }
 async function fetchBuf(url) {
   const res = await fetch(url), total = +res.headers.get('content-length') || 0;
@@ -219,10 +425,11 @@ async function fetchBuf(url) {
 }
 async function player(id) {
   stopAll(); state = 'idle';
-  $('home').hidden = true; $('player').hidden = false; window.scrollTo(0, 0);
+  $('home').hidden = true; $('player').hidden = false; $('back').hidden = false; document.querySelector('main').classList.remove('tabsOn'); window.scrollTo(0, 0);
   bufs = {}; $('go').disabled = true; $('go').textContent = '載入中…'; $('stop').disabled = true; $('prev').disabled = true; $('next').disabled = true;
-  PID = id; S = loadS();
+  PID = id; loadList().catch(() => {});
   M = await (await fetch(`data/${id}/manifest.json`)).json();
+  pruneToManifest();
   $('ptitle').textContent = M.title; $('psub').textContent = M.subtitle || ''; document.title = M.title;
   ui(); idleView();
   ctx = ctx || new (window.AudioContext || window.webkitAudioContext)();
@@ -246,14 +453,19 @@ $('stop').onclick = () => { stopAll(); state = 'idle'; idleView() };
 $('outline').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.s) { playFrom(+b.dataset.s); scrollTo({ top: 0, behavior: 'smooth' }) }
-  else if (b.dataset.p) { S.counts[b.dataset.c] = +b.dataset.p; ui() }
+  else if (b.dataset.p) setCount(b.dataset.c, +b.dataset.p);
 };
-$('outline').onchange = e => { const id = e.target.dataset.c; if (id) { S.counts[id] = Math.max(1, Math.min(1080, Math.round(+e.target.value || 1))); ui() } };
+$('outline').onchange = e => { const id = e.target.dataset.c; if (id) setCount(id, e.target.value) };
 addEventListener('keydown', e => {
   if ($('player').hidden || e.target.tagName === 'INPUT') return;
   if (e.code === 'Space') { e.preventDefault(); go() } else if (e.key === 'ArrowLeft') prev(); else if (e.key === 'ArrowRight') next();
 });
-$('capmode').onclick = e => { const v = e.target.dataset.v; if (v) { S.caps = v === 'on'; ui() } };
+$('capmode').onclick = e => { const v = e.target.dataset.v; if (v) { G.caps = v === 'on'; ui() } };
+$('pstar').onclick = () => { toggleFav(PID); ui(); tipFlash($('pstar')) };
+$('offi').onclick = () => tipFlash($('offi'));
+$('upd').onclick = () => location.reload();
+for (const b of document.querySelectorAll('.lang button')) b.onclick = () => setScript(b.dataset.sc);
+if (G.script === 's') setScript('s');
 addEventListener('hashchange', route);
 route();
 }

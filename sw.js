@@ -1,13 +1,14 @@
 // Offline cache: app shell + every practice's data. Bump VERSION when files change.
-const VERSION = 'v2';
-const SHELL = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'practices.json',
+const VERSION = 'v3';
+const SHELL = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'practices.json', 't2s.js', 'lib/tibetan-date.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     const c = await caches.open(VERSION);
-    await c.addAll(SHELL);
-    const list = await (await fetch('practices.json')).json();
-    for (const p of list) await c.addAll(p.files.map(f => `data/${p.id}/${f}`));
+    const fresh = u => new Request(u, { cache: 'reload' });
+    await c.addAll(SHELL.map(fresh));
+    const list = await (await fetch(fresh('practices.json'))).json();
+    for (const p of list) await c.addAll(p.files.map(f => fresh(`data/${p.id}/${f}`)));
     self.skipWaiting();
   })());
 });
