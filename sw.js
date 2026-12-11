@@ -5,6 +5,10 @@ const SHELL = ['./', 'index.html', 'version.js', 'app.js', 'manifest.webmanifest
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
+    // auto-update off (set on the 說明 page): keep the installed version unless the user asked for this check
+    const pc = await caches.open('prefs'), pr = await pc.match('autoupdate'), pref = pr ? await pr.text() : '1';
+    if (pref === '0' && (await caches.keys()).some(k => /^v\d/.test(k) && k !== VERSION)) throw new Error('auto update off');
+    if (pref.startsWith('once:')) await pc.put('autoupdate', new Response(pref.slice(5))); // one manual check, then back to the setting
     const c = await caches.open(VERSION);
     const fresh = u => new Request(u, { cache: 'reload' });
     await c.addAll(SHELL.map(fresh));
@@ -17,7 +21,7 @@ self.addEventListener('install', e => {
 });
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== VERSION) await caches.delete(k);
+    for (const k of await caches.keys()) if (k !== VERSION && k !== 'prefs') await caches.delete(k);
     await self.clients.claim();
   })());
 });

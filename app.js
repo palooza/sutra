@@ -28,7 +28,7 @@ function migrateV1(s) { // v1 kept one record per practice: paw:<id> = {startAt,
 function normG(s) {
   const counts = {};
   if (s.counts && typeof s.counts === 'object') for (const [p, c] of Object.entries(s.counts)) if (c && typeof c === 'object') counts[p] = { ...c };
-  return { v: SV, script: s.script === 's' ? 's' : 't', caps: s.caps !== false, view: s.view === 'img' ? 'img' : 'cap', awake: s.awake !== false, rspeed: Math.max(60, Math.min(360, +s.rspeed || 150)), rmode: s.rmode === 'plain' ? 'plain' : 'guide', tab: TABS.includes(s.tab) ? s.tab : '',
+  return { v: SV, script: s.script === 's' ? 's' : 't', caps: s.caps !== false, view: s.view === 'img' ? 'img' : 'cap', awake: s.awake !== false, rspeed: Math.max(60, Math.min(360, +s.rspeed || 150)), rmode: s.rmode === 'plain' ? 'plain' : 'guide', upd: typeof s.upd === 'boolean' ? s.upd : null, tab: TABS.includes(s.tab) ? s.tab : '',
     favs: Array.isArray(s.favs) ? [...new Set(s.favs.filter(x => typeof x === 'string'))] : [], counts,
     seqs: Array.isArray(s.seqs) ? s.seqs.filter(q => q && typeof q.id === 'string' && /^u/.test(q.id)).map(q => ({ id: q.id, title: String(q.title || '我的儀軌'),
       items: Array.isArray(q.items) ? q.items.filter(it => it && typeof it.p === 'string').map(it => ({ k: String(it.k || newKey()), p: it.p })) : [] })) : [] };
@@ -121,19 +121,46 @@ function setScript(sc) {
   if (M && !$('player').hidden) { lastKey = ''; lastLine = -1; if (state === 'idle') idleView() }
 }
 
-// ---------- service worker: offline status + update indicator ----------
-if ('serviceWorker' in navigator) {
+// ---------- updates: service worker, offline status, auto-update setting ----------
+// self.BUNDLED (set in version.js by builds that ship every file) means: no service worker, nothing to
+// download, update checks off unless turned on; self.UPDATE_URL is then the version.js to compare with.
+const autoUpd = () => typeof G.upd === 'boolean' ? G.upd : !self.BUNDLED;
+let REG = null;
+function updPref(v) { // the service worker reads this before installing a new version
+  if ('caches' in window) return caches.open('prefs').then(c => c.put('autoupdate', new Response(v))).catch(() => {});
+  return Promise.resolve();
+}
+if (!self.BUNDLED && 'serviceWorker' in navigator) {
   const hadCtrl = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtrl) $('upd').hidden = false });
-  navigator.serviceWorker.register('sw.js').then(reg => {
-    offlineStatus();
-    const check = () => reg.update().catch(() => {});
+  updPref(autoUpd() ? '1' : '0').then(() => navigator.serviceWorker.register('sw.js')).then(reg => {
+    REG = reg; offlineStatus();
+    const check = () => { if (autoUpd()) reg.update().catch(() => {}) };
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check() });
     setInterval(check, 3600e3);
   }).catch(() => {});
 }
+if (self.BUNDLED) { $('offi').hidden = true; if (autoUpd()) setTimeout(() => checkUpd(true), 3000) }
+async function checkUpd(quiet) {
+  const say = t => { if (!quiet) $('updmsg').textContent = t };
+  say('檢查中…');
+  try {
+    if (self.BUNDLED) {
+      const t = await (await fetch(self.UPDATE_URL + '?t=' + Date.now(), { cache: 'no-store' })).text(), v = (t.match(/APP_VERSION\s*=\s*'([^']+)'/) || [])[1];
+      if (v && v > self.APP_VERSION) { $('upd').hidden = false; $('upd').dataset.tip = $('updmsg').textContent = `有新版本 ${v}，請向分享給你的人索取新的安裝檔。` }
+      else say('已是最新版本。');
+      return;
+    }
+    if (!REG) return say('無法檢查更新。');
+    await updPref('once:' + (autoUpd() ? '1' : '0')); await REG.update();
+    if (REG.installing || REG.waiting) say('正在下載新版本，完成後右上角會出現 ↻。');
+    else { say('已是最新版本。'); updPref(autoUpd() ? '1' : '0') }
+  } catch (e) { say('無法連線，請稍後再試。'); if (!self.BUNDLED) updPref(autoUpd() ? '1' : '0') }
+}
+$('autoupd').onchange = () => { G.upd = $('autoupd').checked; saveG(); if (!self.BUNDLED) updPref(G.upd ? '1' : '0'); $('updmsg').textContent = '' };
+$('updnow').onclick = () => checkUpd(false);
 async function offlineStatus() {
-  if (!('caches' in window) || !LIST.length) return;
+  if (self.BUNDLED || !('caches' in window) || !LIST.length) return;
   let ok = 0;
   for (const p of LIST) {
     let all = true;
@@ -147,7 +174,7 @@ async function offlineStatus() {
 }
 function tipFlash(el) { el.classList.add('tip-on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('tip-on'), 2500) }
 function installHint() {
-  const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone;
+  const standalone = self.BUNDLED || matchMedia('(display-mode: standalone)').matches || navigator.standalone;
   const ios = /iphone|ipad|ipod/i.test(navigator.userAgent);
   $('install').textContent = standalone ? '' : ios
     ? '安裝到主畫面：在 Safari 點「分享」→「加入主畫面」。'
@@ -826,7 +853,8 @@ function about() {
   stopAll(); state = 'idle'; rstop(); PID = '';
   for (const sec of ['home', 'editor', 'player', 'reader']) $(sec).hidden = true;
   $('about').hidden = false; $('back').hidden = false; document.querySelector('main').classList.remove('tabsOn'); scrollTo(0, 0);
-  $('appver').textContent = self.APP_VERSION || ''; $('bakmsg').textContent = ''; document.title = '說明';
+  $('appver').textContent = self.APP_VERSION || ''; $('bakmsg').textContent = ''; $('updmsg').textContent = '';
+  $('autoupd').checked = autoUpd(); $('updsec').hidden = !!self.BUNDLED && !self.UPDATE_URL; document.title = '說明';
   return Promise.resolve();
 }
 async function openPractice(id) {
@@ -1027,7 +1055,7 @@ $('rcskip').onclick = () => { $('readcue').hidden = true; if (cue) resumeAfter(c
 function resumeAfter(si) { if (fwd(si + 1) < 0) finish(); else playFrom(si + 1) }
 $('pstar').onclick = () => { toggleFav(PID); ui(); tipFlash($('pstar')) };
 $('offi').onclick = () => tipFlash($('offi'));
-$('upd').onclick = () => location.reload();
+$('upd').onclick = () => { if (self.BUNDLED) location.hash = 'about'; else location.reload() };
 for (const b of document.querySelectorAll('.lang button')) b.onclick = () => setScript(b.dataset.sc);
 if (G.script === 's') setScript('s');
 addEventListener('hashchange', route);
