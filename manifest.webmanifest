@@ -1,7 +1,7 @@
 {
-  "name": "蘭老師儀軌",
-  "short_name": "蘭老師儀軌",
-  "description": "蘭老師的咒語與儀軌練習：祈請文、持咒次數、逐字字幕，可離線使用。",
+  "name": "持誦",
+  "short_name": "持誦",
+  "description": "蘭老師的咒語與儀軌練習：祈請文、持咒次數、逐字字幕。",
   "lang": "zh-Hant",
   "start_url": "./",
   "scope": "./",
