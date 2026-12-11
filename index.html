@@ -136,6 +136,32 @@ main.tabsOn{padding-bottom:110px}
 .src{font-size:12px;color:var(--dim)}
 .ph{display:flex;align-items:flex-start;gap:8px}
 .ph h1{flex:1}
+/* rituals */
+.badge{display:inline-block;font:12px/1 var(--sans);color:var(--gold2);border:1px solid #e7a92f88;border-radius:999px;padding:3px 7px;margin-left:8px;vertical-align:3px}
+.pc.sq .ic{background:#2f4fa0}
+.addbtn{width:100%;margin-top:14px;border-style:dashed;min-height:56px}
+.pedit{min-height:40px;padding:0 14px;font-size:14px;margin-top:6px;position:relative}
+li.grp{padding:0;border-bottom:0;margin-top:10px}
+li.grp .row{grid-template-columns:minmax(0,1fr) 28px;min-height:44px;padding:8px 6px}
+li.grp .nm{font:700 17px/1.3 var(--serif);color:var(--gold2)}
+li.in .row{padding-left:14px}
+li.txt{padding:10px 6px 10px 44px;opacity:.55}
+li.txt .nm small{display:block;color:var(--dim);font-size:13px}
+.fld{display:grid;gap:6px;margin:6px 0 22px;color:var(--dim);font-size:14px}
+.fld input{font:600 20px var(--serif);min-height:50px;border-radius:12px;border:1px solid var(--gold);background:#0f1328;color:var(--ink);padding:0 14px}
+li.ei{border-bottom:1px solid var(--line);padding:4px 0}
+.ei .eno{color:var(--dim);font-size:13px;width:20px;text-align:right}
+.ei .et{flex:1;font-size:17px}
+.ei .et small{display:block;color:var(--dim);font-size:13px}
+.ei .star{font-size:16px}
+.ei.drag{background:#2b3468;border-radius:10px}
+#editor h2{margin-top:24px}
+.eadd{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:26px}
+.eadd button{min-height:44px;font-size:15px;transition:background .2s}
+.eadd button.ok{background:#2f7d4f;border-color:#5fbf86}
+.erow{display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;margin-bottom:30px}
+#edel{border-color:#b0524a;color:#f0b0a8}
+#edel[data-armed="1"]{background:#b0524a;color:#fff}
 [hidden]{display:none!important}
 #transport{position:sticky;bottom:0;z-index:5;justify-content:center;background:linear-gradient(#151a3300,#151a33 35%);padding:18px 0 calc(12px + env(safe-area-inset-bottom));margin:0}
 @media(max-width:480px){.pc{grid-template-columns:48px minmax(0,1fr) auto;padding:12px;gap:12px}.pc .ic{width:48px;height:48px;font-size:21px}.pc .t{font-size:18px}}
@@ -163,6 +189,11 @@ main.tabsOn{padding-bottom:110px}
       <ol class="lib" id="lib"></ol>
       <p class="hint" id="install"></p>
     </div>
+    <div class="pane" id="p-seq" hidden>
+      <p class="tiny" style="margin-top:0">儀軌把幾個練習串在一起，從頭到尾連續播放。內建的儀軌可以複製後修改。</p>
+      <ol class="lib" id="seqs"></ol>
+      <button class="addbtn" id="newseq">＋ 建立我的儀軌</button>
+    </div>
     <div class="pane" id="p-cal" hidden>
       <div class="today" id="ctoday"></div>
       <div class="calh"><button id="cprev" aria-label="上個月">‹</button><h2 id="ctitle"></h2><button id="cnext" aria-label="下個月">›</button></div>
@@ -174,13 +205,25 @@ main.tabsOn{padding-bottom:110px}
     </div>
     <nav id="tabs" role="tablist">
       <button role="tab" data-t="fav" aria-selected="false"><b>★</b>常用</button>
-      <button role="tab" data-t="all" aria-selected="false"><b>☰</b>全部</button>
+      <button role="tab" data-t="all" aria-selected="false"><b>☰</b>練習</button>
+      <button role="tab" data-t="seq" aria-selected="false"><b>❖</b>儀軌</button>
       <button role="tab" data-t="cal" aria-selected="false"><b>◷</b>藏曆</button>
     </nav>
   </section>
 
+  <section id="editor" hidden>
+    <h1>編輯儀軌</h1>
+    <label class="fld">名稱<input id="ename" maxlength="40" autocomplete="off"></label>
+    <h2>播放順序 <small>按住 ≡ 拖動排序</small></h2>
+    <ol class="lib" id="eitems"></ol>
+    <p class="empty" id="eempty">還沒有內容。從下面點選要加入的練習。</p>
+    <h2>加入練習 <small>點一下加到最後</small></h2>
+    <div class="eadd" id="eadd"></div>
+    <div class="erow"><button class="main" id="edone">完成</button><button id="edel">刪除這個儀軌</button></div>
+  </section>
+
   <section id="player" hidden>
-    <div class="ph"><h1 id="ptitle"></h1><button class="star" id="pstar" aria-pressed="false" aria-label="加入常用" data-tip="加入常用">☆</button></div>
+    <div class="ph"><h1 id="ptitle"></h1><button class="pedit" id="pedit" hidden data-tip="編輯這個儀軌">編輯</button><button class="star" id="pstar" aria-pressed="false" aria-label="加入常用" data-tip="加入常用">☆</button></div>
     <p class="sub" id="psub"></p>
     <div class="stage">
       <div class="ring" aria-live="polite">
