@@ -55,6 +55,8 @@ h1{font:700 clamp(28px,6vw,42px)/1.1 var(--serif);margin:0 0 4px;letter-spacing:
 .cap.off span[data-i]{background:none;color:var(--cink)}
 .art{margin:0;padding:0;border:0;border-radius:8px;min-height:0;width:100%;display:grid;place-items:center;background:transparent;cursor:zoom-in}
 .art img{display:block;max-width:100%;max-height:min(62vh,560px);object-fit:contain}
+.artname{display:block;margin-bottom:8px;color:#a3261c;font:600 16px var(--serif);letter-spacing:.1em}
+.artname:empty{display:none}
 #zoom{position:fixed;inset:0;z-index:50;background:#0c0e1cf2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;cursor:zoom-out}
 #zoom img{max-width:100%;max-height:calc(100vh - 120px);object-fit:contain}
 #zoom p{margin:0;text-align:center;color:var(--dim);font-size:13px;line-height:1.5}
@@ -384,7 +386,7 @@ li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
       <div class="card">
         <div class="lab"><span id="sec">載入中</span><span id="rec"></span></div>
         <div class="win"><div class="cap" id="cap"></div></div>
-        <button class="art" id="art" hidden aria-label="放大佛像"><img id="artimg" alt=""></button>
+        <button class="art" id="art" hidden aria-label="放大佛像"><span class="artname" id="artname"></span><img id="artimg" alt=""></button>
         <div class="bar"><b id="bar"></b></div>
       </div>
     </div>
@@ -401,7 +403,7 @@ li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
     </div>
   </section>
 </main>
-<div id="zoom" hidden role="dialog" aria-label="佛像"><img id="zimg" alt=""><p id="zcap"></p><p><span id="zcred"></span>　<a id="zlink" target="_blank" rel="noopener">出處</a></p><p>點一下關閉</p></div>
+<div id="zoom" hidden role="dialog" aria-label="佛像"><img id="zimg" alt=""><p id="zcap"></p><p id="ztitle"></p><p><span id="zcred"></span>　<a id="zlink" target="_blank" rel="noopener">出處</a></p><p>點一下關閉</p></div>
 <script src="t2s.js"></script>
 <script src="lib/tibetan-date.js"></script>
 <script src="lib/tib-days.js"></script>
