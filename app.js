@@ -270,7 +270,7 @@ function calendar() {
   for (const d of days) {
     const k = mon.isLeapMonth ? '' : d.dates.map(n => kind(mon.month, n)).filter(Boolean)[0] || '';
     const obs = TD.observances(mon.month, mon.isLeapMonth, d.dates), big = obs.some(o => o.big || o.annual);
-    const mark = obs.length ? `<i class="dot${big ? ' big' : ''}"></i>` : '';
+    const mark = obs.length ? `<i class="dot${big ? ' big' : obs.some(o => o.tsok) ? ' tsok' : ''}"></i>` : '';
     h += `<button class="d ${k}${d.w === today ? ' now' : ''}${d.w === calSel ? ' sel' : ''}" data-w="${d.w}" aria-label="${+d.w.slice(5, 7)}月${+d.w.slice(8)}日，藏曆${tibLabel(mon, d)}${obs.length ? '，' + obs.map(o => o.t).join('、') : ''}">`
       + `<span class="w">${+d.w.slice(8)}</span><span class="t${d.dates.length > 1 ? ' two' : ''}">${d.dates.map(cnDay).join('/')}</span>${mark}</button>`;
   }
@@ -298,27 +298,27 @@ function calDay(mon, days) {
   const wd = new Date(d.w + 'T12:00:00'), y = mon.yearObj;
   const obs = TD.observances(mon.month, mon.isLeapMonth, d.dates);
   const notes = [];
-  if (d.dbl) notes.push(`重日：藏曆${cnDay(d.date)}在本月出現兩天，這是${d.lead ? '第一天' : '第二天'}。節日與吉凶日兩天都標示；各傳承以哪一天為準不一，<span class="q">請依老師指示</span>。`);
-  if (d.dates.length > 1) notes.push(`缺日：本月曆算跳過${d.dates.filter(n => n !== d.date).map(cnDay).join('、')}，其節日與吉凶日一般提前在本日（${cnDay(d.date)}）一併標示。<span class="q">待確認</span>`);
+  if (d.dbl) notes.push(`重日：本月有兩天都是藏曆${cnDay(d.date)}，這是${d.lead ? '第一天' : '第二天'}；節日與宜忌兩天都標示。`);
+  if (d.dates.length > 1) notes.push(`缺日：本月曆算沒有${d.dates.filter(n => n !== d.date).map(cnDay).join('、')}，其節日與宜忌標示在前一天，也就是本日。`);
   // 龍王食子 for every lunar date on this civil day
   let naga = '';
   if (mon.isLeapMonth) naga = '閏月：龍王食子日期依正月計算，本日不列宜忌。';
   else {
     const r = NAGA[mon.month], ks = d.dates.map(n => [n, kind(mon.month, n)]);
     const g = ks.some(([, k]) => k === 'g' || k === 'x'), b = ks.some(([, k]) => k === 'b' || k === 'x');
-    naga = g && b ? '原文同時列為宜與不宜，請向老師確認。' : g ? `<b>宜</b>施放龍王食子。${esc(r.n)}。` : b ? '不宜施放龍王食子。' : (mon.month === 10 ? esc(r.n) + '。' : '本日未列宜忌。');
+    naga = g && b ? '原文同時列為宜與不宜。' : g ? `<b>宜</b>施放龍王食子。${esc(r.n)}。` : b ? '不宜施放龍王食子。' : (mon.month === 10 ? esc(r.n) + '。' : '本日未列宜忌。');
   }
-  const links = new Map([['longwang', '龍王法']]);
+  const links = new Map();
   for (const o of obs) for (const id of o.link || []) links.set(id, '');
   if (obs.some(o => o.day === 10)) links.set('seq:qianchu', '');
   const name = id => { const p = anyById(id); return p ? p.title : links.get(id) || id };
   el.innerHTML = `<h3>${wd.getFullYear()} 年 ${wd.getMonth() + 1} 月 ${wd.getDate()} 日・週${WK[wd.getDay()]}</h3>`
     + `<p class="tib">藏曆 <b>${tibLabel(mon, d)}</b>${d.dates.length > 1 ? `（含缺日${d.dates.filter(n => n !== d.date).map(cnDay).join('、')}）` : ''}<br><small>${y.tibYearNum} 年・${ELEM[y.element] || ''}${ANIMAL[y.animal] || ''}年（${GENDER[y.gender] || ''}${ELEM[y.element] || ''}）・第 ${y.rabjungCycle} 勝生周第 ${y.rabjungYear} 年</small></p>`
-    + (obs.length ? `<ul class="obs">${obs.map(o => `<li class="${o.big ? 'big' : ''}"><b>${esc(o.t)}</b>${o.q ? '<span class="q">待確認</span>' : ''}<br>${esc(o.d)}</li>`).join('')}</ul>` : '<p class="dim">本日不是常見的節日或修持日。</p>')
+    + (obs.length ? `<ul class="obs">${obs.map(o => `<li class="${o.big ? 'big' : ''}"><b>${esc(o.t)}</b>${o.tsok ? `<span class="chip">${esc(o.tsokName || '薈供日')}</span>` : ''}<br>${esc(o.d)}</li>`).join('')}</ul>` : '<p class="dim">本日不是常見的節日或修持日。</p>')
     + (TD.MONTHS[mon.month] && !mon.isLeapMonth ? `<p class="mo">本日在<b>${esc(TD.MONTHS[mon.month].t)}</b>中。</p>` : '')
     + notes.map(n => `<p class="nt">${n}</p>`).join('')
     + `<p class="naga"><b>龍王食子</b>：${naga}</p>`
-    + `<p class="go">${[...links.keys()].map(id => `<a href="#${id}">打開${esc(name(id))} ›</a>`).join('')}</p>`;
+    + (links.size ? `<p class="go">${[...links.keys()].map(id => `<a href="#${id}">打開${esc(name(id))} ›</a>`).join('')}</p>` : '');
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 

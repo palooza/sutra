@@ -135,6 +135,7 @@ main.tabsOn{padding-bottom:110px}
 .dot{display:inline-block;width:6px;height:6px;border-radius:50%;background:var(--gold2)}
 .grid .d .dot{position:absolute;top:5px;right:5px}
 .dot.big{width:9px;height:9px;background:#fff0b8;box-shadow:0 0 0 2px #e7a92f}
+.dot.tsok{background:transparent;box-shadow:0 0 0 2px var(--gold2)}
 .legend i.dot{width:8px;height:8px;border-radius:50%;margin:0 5px 0 2px;vertical-align:0}
 .legend i.dot.big{width:8px;height:8px}
 .cmonth{background:#e7a92f1a;border:1px solid #e7a92f66;border-radius:10px;padding:8px 12px;font-size:14px;margin:0 0 10px}
@@ -148,7 +149,7 @@ main.tabsOn{padding-bottom:110px}
 .cday .obs{list-style:none;padding:0;margin:8px 0}
 .cday .obs li{border-left:3px solid var(--gold2);padding:2px 0 2px 10px;margin:6px 0}
 .cday .obs li.big{border-left-color:#fff0b8;background:#e7a92f14}
-.cday .q{display:inline-block;font-size:11px;color:#e3a19a;border:1px solid #e3a19a88;border-radius:999px;padding:1px 6px;margin-left:6px;vertical-align:1px}
+.cday .chip{display:inline-block;font-size:11px;color:var(--gold2);border:1px solid #e7a92f88;border-radius:999px;padding:1px 6px;margin-left:6px;vertical-align:1px}
 .cday .nt{font-size:13px;color:var(--dim)}
 .cday .go a{display:inline-block;color:var(--gold2);margin:4px 14px 0 0}
 .legend{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;color:var(--dim);margin:12px 0}
@@ -225,11 +226,11 @@ li.ei{border-bottom:1px solid var(--line);padding:4px 0}
       <div class="calh"><button id="cprev" aria-label="上個月">‹</button><h2 id="ctitle"></h2><button id="cnext" aria-label="下個月">›</button></div>
       <p class="cmonth" id="cmonth" hidden></p>
       <div class="grid" id="cgrid"></div>
-      <div class="legend"><span><i style="background:#5fbf86"></i>宜施放龍王食子</span><span><i style="background:#b0524a"></i>不宜</span><span><i style="background:#e7a92f"></i>原文宜、不宜皆列</span><span><i class="dot"></i>修持日</span><span><i class="dot big"></i>節日</span></div>
+      <div class="legend"><span><i style="background:#5fbf86"></i>宜施放龍王食子</span><span><i style="background:#b0524a"></i>不宜</span><span><i style="background:#e7a92f"></i>原文宜、不宜皆列</span><span><i class="dot"></i>修持日</span><span><i class="dot tsok"></i>薈供日</span><span><i class="dot big"></i>節日</span></div>
       <p class="chint">點任一天看藏曆日期、節日與龍王食子宜忌。<button class="link" id="ctoday2" hidden>回到今天</button></p>
       <section class="cday" id="cday" hidden aria-live="polite"></section>
       <p class="cnote" id="cnote"></p>
-      <p class="src">藏曆以浦派（Phugpa）曆算推算（含閏月、重日、缺日），可離線使用多年。修持日與節日依常見藏傳佛教曆書；標「待確認」者各傳承說法不一。龍王食子日期依班禪・善慧法幢所著施放龍王食子日期。</p>
+      <p class="src">藏曆以浦派（Phugpa）曆算推算（含閏月、重日、缺日），可離線使用多年。修持日、薈供日、佛菩薩節日與誕辰依常見藏傳佛教曆書。龍王食子日期依班禪・善慧法幢所著施放龍王食子日期。</p>
     </div>
     <nav id="tabs" role="tablist">
       <button role="tab" data-t="fav" aria-selected="false"><b>★</b>常用</button>
