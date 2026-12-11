@@ -376,7 +376,7 @@ function capHTML(text) {
 // ---------- 佛像 (img/thangka.json): head thumbnails on cards, full image in the player instead of captions ----------
 let ART = null;
 const loadArt = () => ART || (ART = fetch('img/thangka.json').then(r => r.json()).catch(() => { ART = null; return {} }));
-const imgOf = pid => (LIST.find(p => p.id === pid) || {}).img || '';
+const imgOf = pid => (LIST.find(p => p.id === String(pid).split('~')[0]) || {}).img || '';
 // Narrow screens show captions or the image (G.view); wide landscape screens can show both side by side (G.wview, default both).
 const WIDE = matchMedia('(min-width: 960px) and (orientation: landscape)');
 let artPid = '';
@@ -431,8 +431,8 @@ function outline() {
   let h = '', g = null, n = 0;
   M.sections.forEach((s, i) => {
     if (s.kind === 'text') { h += `<li class="txt"><span class="nm">${esc(s.label)}<small>尚無錄音，播放時略過</small></span></li>`; g = null; return }
-    if (s.kind === 'read') { h += `<li class="read grp"><span class="row"><span class="no">📖</span><span class="nm">${esc(s.label)}<small>閱讀・播放到這裡會暫停</small></span><button class="openread" data-read="${i}">開啟閱讀</button></span></li>`; g = null; return }
     if (s.group && s.gi !== g) { g = s.gi; h += `<li class="grp"><button class="row" data-s="${i}" aria-label="從「${esc(s.group)}」開始播放"><span class="nm">${esc(s.group)}</span><span class="pl">▶</span></button></li>` }
+    if (s.kind === 'read') { h += `<li class="read grp${s.group ? ' in' : ''}"><span class="row"><span class="no">📖</span><span class="nm">${esc(s.label)}<small>閱讀・播放到這裡會暫停</small></span><button class="openread" data-read="${i}">開啟閱讀</button></span></li>`; return }
     n++;
     h += `<li data-i="${i}"${s.group ? ' class="in"' : ''}>
     <button class="row" data-s="${i}" aria-label="從「${esc(s.label)}」開始播放"><span class="no">${n}</span>
@@ -598,7 +598,10 @@ function checkMarks() {
 function showCue(m) {
   cue = m; const s = M.sections[m.si];
   $('readcue').hidden = false; setFull(false); $('rcname').textContent = s.label;
-  scrollTo({ top: 0, behavior: 'smooth' });
+  // a short instruction (only notes) is shown right here; longer text opens in the reader
+  $('rctext').hidden = !s.notes; $('rctext').textContent = s.notes ? s.text : ''; $('rcopen').hidden = !!s.notes; $('rcintro').hidden = !!s.notes;
+  $('rcskip').textContent = s.notes ? '▶ 繼續播放' : '略過，繼續播放'; $('rcskip').className = s.notes ? 'main' : '';
+  $('readcue').scrollIntoView({ block: 'center', behavior: 'smooth' });
 }
 function openRead(si) {
   const s = M.sections[si];
@@ -674,7 +677,7 @@ async function go() {
     if (mode === 'media') { switching = true; AUD.pause(); switching = false } else await ctx.suspend();
     wake(false);
   } else {
-    state = 'play';
+    state = 'play'; $('readcue').hidden = true;
     if (mode === 'media') { if (media && media.key !== planKey()) return replan(); AUD.play().catch(() => { state = 'pause'; setBtns() }) } else await ctx.resume();
     wake(true); frame();
   }
@@ -728,8 +731,21 @@ async function fetchBuf(url, tag = '') {
 async function practiceManifest(id, k) { // k: ritual item key (prefixes ids so two items never clash)
   const m = await (await fetch(`data/${id}/manifest.json`)).json(), files = {};
   for (const [fk, f] of Object.entries(m.files)) files[(k ? k + ':' : '') + fk] = `data/${id}/${f}`;
-  m.sections = m.sections.map(s => k ? { ...s, id: k + '/' + s.id, file: k + ':' + s.file, group: m.title, gi: k, pid: id } : { ...s, pid: id });
+  m.sections = readBlocks(m.sections, id);
+  m.sections = m.sections.map(s => k ? { ...s, id: k + '/' + s.id, file: s.file && k + ':' + s.file, group: m.title, gi: k, pid: s.pid || id } : { ...s, pid: s.pid || id });
   m.files = files; return m;
+}
+// A practice can be only partly recorded: sections with no "file" are text only. Each run of them becomes one
+// reading step ("<id>~<first>-<last>"): playback pauses there and the reader opens just those sections.
+function readBlocks(secs, id) {
+  const out = [];
+  secs.forEach((s, i) => {
+    if (s.file) { out.push(s); return }
+    const b = out[out.length - 1];
+    if (b && b.kind === 'read' && b.b === i - 1) { b.b = i; b.pid = `${id}~${b.a}-${i}`; if (!b.label.split('・').includes(s.label)) b.label += '・' + s.label; b.notes = b.notes && s.kind === 'note'; b.text += '\n' + s.text; return }
+    out.push({ id: 'r' + i, kind: 'read', label: s.label, a: i, b: i, pid: `${id}~${i}-${i}`, notes: s.kind === 'note', text: s.text });
+  });
+  return out;
 }
 async function seqManifest(id) {
   const q = seqById(id); if (!q) throw new Error('找不到這個儀軌');
@@ -854,7 +870,7 @@ function about() {
 }
 async function openPractice(id) {
   if (id === 'about') return about();
-  if (!id.startsWith('seq:')) { await loadList(); const p = LIST.find(x => x.id === id); if (p && p.kind === 'text') return reader(id) }
+  if (!id.startsWith('seq:')) { await loadList(); const p = LIST.find(x => x.id === id); if (id.includes('~') || (p && p.kind === 'text')) return reader(id) }
   return player(id);
 }
 // ---------- reading practices (text only): guided reading + chant counter ----------
@@ -1007,13 +1023,14 @@ async function reader(id) {
   $('reader').hidden = false; $('back').hidden = false; document.querySelector('main').classList.remove('tabsOn'); scrollTo(0, 0);
   if (R.id !== id) { R.tally = {}; R.si = 0; R.li = 0; R.ci = 0; R.rep = 1; R.cnt = 0 }
   R.id = id; PID = '';
-  const p = LIST.find(x => x.id === id);
-  R.M = await (await fetch(`data/${id}/manifest.json`)).json();
+  const [base, rng] = id.split('~'), p = LIST.find(x => x.id === base) || {};
+  R.M = await (await fetch(`data/${base}/manifest.json`)).json();
+  if (rng) { const [a, b] = rng.split('-').map(Number); R.M.sections = R.M.sections.slice(a, b + 1).filter(s => !s.file); R.M.subtitle = '' }
   if (R.id !== id) return;
   try { R.ret = JSON.parse(sessionStorage.getItem('paw:ret') || 'null') } catch (e) { R.ret = null }
   $('rret').hidden = !R.ret; if (R.ret) $('rretb').textContent = `完成，回到「${R.ret.title}」›`;
   $('rtitle').textContent = R.M.title || p.title; $('rsub').textContent = R.M.subtitle || ''; document.title = R.M.title || p.title;
-  showNotes($('rnotes'), [id]);
+  showNotes($('rnotes'), [base]); $('rstar').hidden = !!rng;
   { const k = imgOf(id); $('rart').hidden = !k; if (k) { $('rart').innerHTML = `<img src="img/thangka/${k}-h.jpg" alt="">`; loadArt().then(A => { const n = (A[k] || {}).name; if (n && R.id === id) { $('rart').dataset.tip = n; $('rart').setAttribute('aria-label', n) } }) } }
   rstarUI(); rrender(); rmodeUI(); if (G.rmode === 'guide') rmark(); rbtns();
 }

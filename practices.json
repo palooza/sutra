@@ -3,7 +3,7 @@
   {"id": "dabai-sangai", "title": "大白傘蓋佛母回遮法", "cat": "修法", "subtitle": "整套儀軌・十一段", "files": ["manifest.json", "audio.mp3"], "img": "baisangai"},
   {"id": "molizhi", "title": "摩利支天法", "cat": "修法", "subtitle": "祈請・讚偈・祈願・心咒", "files": ["manifest.json", "audio.mp3"], "img": "molizhi"},
   {"id": "longwang", "title": "龍王法", "cat": "修法", "subtitle": "祈請・龍王咒・龍歌", "files": ["manifest.json", "audio.mp3"], "img": "longwang"},
-  {"id": "weisang", "title": "煨桑儀軌（前半）", "cat": "修法", "subtitle": "發願・皈依・四無量心・桑供文", "files": ["manifest.json", "audio.mp3"], "img": "lianshi-shu"},
+  {"id": "weisang", "title": "煨桑儀軌", "cat": "修法", "subtitle": "發願・桑供・觀想・迴向", "files": ["manifest.json", "audio.mp3"], "img": "lianshi-shu"},
   {"id": "chaodu-kaishi", "title": "超度・開示", "cat": "超度", "subtitle": "放下・從夢中醒來", "files": ["manifest.json", "audio.mp3"], "img": "shijia"},
   {"id": "chaodu-chanhui", "title": "懺悔・皈依", "cat": "超度", "subtitle": "懺悔偈・禮佛懺悔・皈依咒", "files": ["manifest.json", "audio.mp3"], "img": "35fo"},
   {"id": "jingang-saduo", "title": "金剛薩埵", "cat": "心咒", "subtitle": "祈請・百字明・心咒", "files": ["manifest.json", "audio.mp3"], "img": "jingang-saduo"},
