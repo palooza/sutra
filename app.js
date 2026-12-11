@@ -1,6 +1,6 @@
 {
 const $ = id => document.getElementById(id);
-const PUN = '，。、！？；：', XF = 0.04;
+const PUN = '，。、！？；：', XF = 0.04, RATES = [0.75, 0.9, 1, 1.1, 1.25, 1.5];
 let LIST = [], RIT = [], M = null, PID = '', ctx = null, bufs = {}, nodes = [], tl = [], raf = 0, state = 'idle', tEnd = 0, lastKey = '', lastLine = -1;
 
 // ---------- settings ----------
@@ -28,7 +28,7 @@ function migrateV1(s) { // v1 kept one record per practice: paw:<id> = {startAt,
 function normG(s) {
   const counts = {};
   if (s.counts && typeof s.counts === 'object') for (const [p, c] of Object.entries(s.counts)) if (c && typeof c === 'object') counts[p] = { ...c };
-  return { v: SV, script: s.script === 's' ? 's' : 't', caps: s.caps !== false, view: s.view === 'img' ? 'img' : 'cap', wview: ['cap', 'img'].includes(s.wview) ? s.wview : 'both', awake: s.awake !== false, rspeed: Math.max(60, Math.min(360, +s.rspeed || 150)), rmode: s.rmode === 'plain' ? 'plain' : 'guide', upd: typeof s.upd === 'boolean' ? s.upd : null, tab: TABS.includes(s.tab) ? s.tab : '',
+  return { v: SV, script: s.script === 's' ? 's' : 't', caps: s.caps !== false, view: s.view === 'img' ? 'img' : 'cap', wview: ['cap', 'img'].includes(s.wview) ? s.wview : 'both', awake: s.awake !== false, prate: RATES.includes(+s.prate) ? +s.prate : 1, rspeed: Math.max(60, Math.min(360, +s.rspeed || 150)), rmode: s.rmode === 'plain' ? 'plain' : 'guide', upd: typeof s.upd === 'boolean' ? s.upd : null, tab: TABS.includes(s.tab) ? s.tab : '',
     favs: Array.isArray(s.favs) ? [...new Set(s.favs.filter(x => typeof x === 'string'))] : [], counts,
     hd: Array.isArray(s.hd) ? [...new Set(s.hd.filter(x => typeof x === 'string'))] : [], // practice or 'seq:<id>' ids that play the HD recordings
     seqs: Array.isArray(s.seqs) ? s.seqs.filter(q => q && typeof q.id === 'string' && /^u/.test(q.id)).map(q => ({ id: q.id, title: String(q.title || '我的儀軌'),
@@ -54,7 +54,7 @@ async function importG(file) {
   for (const q of n.seqs) if (!ids.has(q.id)) G.seqs.push(q); else Object.assign(G.seqs.find(x => x.id === q.id), q);
   G.favs = [...new Set([...n.favs, ...G.favs])]; G.hd = [...new Set([...n.hd, ...G.hd])];
   for (const [p, c] of Object.entries(n.counts)) G.counts[p] = { ...(G.counts[p] || {}), ...c };
-  for (const k of ['script', 'caps', 'view', 'awake', 'rspeed', 'rmode']) G[k] = n[k];
+  for (const k of ['script', 'caps', 'view', 'awake', 'prate', 'rspeed', 'rmode']) G[k] = n[k];
   saveG(); $('bakmsg').textContent = `已還原：常用 ${n.favs.length} 項、我的儀軌 ${n.seqs.length} 個。`; setTimeout(() => location.reload(), 900);
 }
 function pruneToList() {
@@ -503,27 +503,35 @@ function buildRuns(start) {
 const AUD = new Audio(); AUD.preload = 'auto'; AUD.setAttribute('playsinline', '');
 const MAXMEDIA = 70 * 60;
 let marks = [], startPos = 0, cue = null, pendingResume = null, resumeSi = -1;
-let mode = 'media', media = null, renderJob = null, wl = null, lastMeta = '';
+let mode = 'media', media = null, renderJob = null, wl = null, lastMeta = '', liveRate = 1;
+// playback speed: the <audio> element keeps the pitch (preservesPitch) and its clock is recording time,
+// so captions, counts and loops follow it unchanged. Live Web Audio mode runs on real time instead:
+// its timeline is laid out at liveRate (sources play faster/slower there, which also shifts pitch).
+function applyRate() {
+  AUD.defaultPlaybackRate = AUD.playbackRate = G.prate;
+  AUD.preservesPitch = AUD.webkitPreservesPitch = AUD.mozPreservesPitch = true;
+}
+const speed = () => mode === 'live' ? liveRate : 1; // recording seconds per timeline second
 const planKey = () => PID + '|' + JSON.stringify(G.counts[PID] || {});
 const now = () => mode === 'media' ? AUD.currentTime : ctx.currentTime;
-function layout(runs, t0) { // start time of each run, with a short crossfade at the joins
+function layout(runs, t0, rate = 1) { // start time of each run, with a short crossfade at the joins
   let t = t0; const out = [], tline = [];
   runs.forEach((r, k) => {
-    const d = r.to - r.from, last = k === runs.length - 1;
-    out.push({ r, t, d, k });
-    for (const it of r.items) tline.push({ ...it, at: t + (it.from - r.from) });
+    const d = (r.to - r.from) / rate, last = k === runs.length - 1;
+    out.push({ r, t, d, k, rate });
+    for (const it of r.items) tline.push({ ...it, at: t + (it.from - r.from) / rate });
     t = t + d - (last ? 0 : XF);
   });
   return { list: out, tl: tline, end: t };
 }
 function place(ac, lay) {
   const made = [];
-  for (const { r, t, d, k } of lay.list) {
+  for (const { r, t, d, k, rate } of lay.list) {
     const src = ac.createBufferSource(), g = ac.createGain(), end = t + d;
-    src.buffer = bufs[r.f]; src.connect(g).connect(ac.destination);
+    src.buffer = bufs[r.f]; src.playbackRate.value = rate; src.connect(g).connect(ac.destination);
     g.gain.setValueAtTime(k ? 0 : 1, t); if (k) g.gain.linearRampToValueAtTime(1, t + XF);
     g.gain.setValueAtTime(1, end - XF); g.gain.linearRampToValueAtTime(0, end);
-    src.start(t, Math.max(0, r.from), d); made.push(src);
+    src.start(t, Math.max(0, r.from)); src.stop(end); made.push(src);
   }
   return made;
 }
@@ -586,7 +594,7 @@ function meta(cur) { // lock screen / notification: section, count, practice
 }
 function posState() {
   if (mode !== 'media' || !('mediaSession' in navigator) || !navigator.mediaSession.setPositionState || !media) return;
-  try { navigator.mediaSession.setPositionState({ duration: media.dur, position: Math.min(media.dur, AUD.currentTime), playbackRate: 1 }) } catch (e) {}
+  try { navigator.mediaSession.setPositionState({ duration: media.dur, position: Math.min(media.dur, AUD.currentTime), playbackRate: G.prate }) } catch (e) {}
 }
 function frame() {
   cancelAnimationFrame(raf);
@@ -595,7 +603,7 @@ function frame() {
   if (state === 'play' && now() >= tEnd - 0.02) { finish(); return }
   const cur = cursor(); meta(cur);
   if (cur && document.visibilityState === 'visible') {
-    const s = M.sections[cur.si], tb = cur.from + (now() - cur.at);
+    const s = M.sections[cur.si], tb = cur.from + (now() - cur.at) * speed();
     $('sec').textContent = s.group ? `${s.group}・${s.label}` : s.label;
     for (const li of $('outline').children) li.classList.toggle('cur', +li.dataset.i === cur.si);
     if (s.kind === 'chant') {
@@ -679,6 +687,7 @@ async function playFrom(si, offset) {
   if (m) {
     mode = 'media'; tl = m.tl; tEnd = m.dur;
     if (AUD.src !== m.url) AUD.src = m.url;
+    applyRate();
     const e = tl.find(x => x.si === si);
     await seekAudio(offset != null ? offset : e ? e.at : 0);
     state = 'play';
@@ -686,7 +695,7 @@ async function playFrom(si, offset) {
   } else {
     mode = 'live';
     await ctx.resume();
-    const lay = layout(buildRuns(si), ctx.currentTime + 0.15);
+    liveRate = G.prate; const lay = layout(buildRuns(si), ctx.currentTime + 0.15, liveRate);
     nodes = place(ctx, lay); tl = lay.tl; tEnd = lay.end; state = 'play';
   }
   marks = M.sections.map((s, i) => s.kind === 'read' ? { si: i, t: (tl.find(e => e.si > i) || { at: tEnd }).at } : null).filter(Boolean);
@@ -745,6 +754,7 @@ function next() {
 function ui() {
   outline(); $('cap').classList.toggle('off', !G.caps);
   for (const b of $('capmode').children) b.setAttribute('aria-pressed', String((b.dataset.v === 'on') === G.caps));
+  $('prate').textContent = G.prate + '×'; $('prate').setAttribute('aria-pressed', String(G.prate !== 1)); $('prate').setAttribute('aria-label', `播放速度 ${G.prate} 倍`);
   $('awake').setAttribute('aria-pressed', String(G.awake)); $('awake').hidden = !('wakeLock' in navigator);
   $('hd').hidden = !!self.BUNDLED || !(M && M.hasHd); $('hd').setAttribute('aria-pressed', String(!!(M && M.hd))); $('hd').dataset.tip = M && M.hd ? '高清音質' : '標準音質';
   const f = isFav(PID); $('pstar').textContent = f ? '★' : '☆'; $('pstar').setAttribute('aria-pressed', String(f));
@@ -1106,6 +1116,11 @@ $('rart').onclick = () => zoom(imgOf(R.id));
 $('zoom').onclick = e => { if (!e.target.closest('a')) $('zoom').hidden = true };
 addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('zoom').hidden) $('zoom').hidden = true; else setFull(false) });
 $('capmode').onclick = e => { const v = e.target.dataset.v; if (v) { G.caps = v === 'on'; ui() } };
+// speed: tap to step through RATES. The audio element changes at once; live mode restarts the section at the new speed.
+$('prate').onclick = () => {
+  G.prate = RATES[(RATES.indexOf(G.prate) + 1) % RATES.length]; ui(); applyRate(); posState(); tipFlash($('prate'));
+  if (mode === 'live' && state !== 'idle') { const c = curSection(), was = state; if (c !== -1) playFrom(c.si).then(() => { if (was === 'pause') go() }) }
+};
 $('awake').onclick = () => { G.awake = !G.awake; ui(); wake(G.awake); tipFlash($('awake')) };
 // HD: per practice or ritual. The HD files download only when it is turned on (the service worker keeps them for offline use).
 const useHd = id => !self.BUNDLED && G.hd.includes(id);
