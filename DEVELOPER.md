@@ -16,11 +16,12 @@ Phones need HTTPS (GitHub Pages) to install the app and use it offline. Add `?de
 | --- | --- |
 | `index.html` | Markup and CSS for every screen (home tabs 常用 / 練習 / 儀軌 / 藏曆, player, reader, ritual editor). |
 | `app.js` | All app logic: library, player, reader, ritual playlists, Tibetan calendar UI, settings, service-worker status. |
-| `sw.js` | Service worker. Precaches the shell and every practice listed in `practices.json`. |
+| `sw.js` | Service worker. Precaches the shell and every practice listed in `practices.json`. HD recordings are not precached: they are cached in a separate `hd` cache (kept across updates) the first time they are played. |
 | `practices.json` | List of practices: `{id, title, subtitle, kind?, img?, files[]}`. `kind: "text"` marks a reading-only practice. `files` are fetched from `data/<id>/` and precached. |
 | `rituals.json` | Built-in 儀軌 playlists: `{id, title, subtitle, items[]}`; an item is `{k, p}` (practice id) or `{k, t}` (text-only step, skipped in playback). `k` is a unique key within the ritual. |
 | `data/<id>/manifest.json` | One practice: sections, timings, captions (see below). |
 | `data/<id>/*.mp3` | 64 kb/s mono audio. One continuous file per recording; sections are time offsets, never cut clips. |
+| `data/<id>/*.<hash>.m4a` | HD version of each recording: AAC 160 kb/s mono, 44.1 kHz, cut from the source at exactly the same start and length as the MP3, so every timing applies unchanged. Named in the manifest's `hd` map; the hash in the name changes with the content, so a re-encoded file is downloaded again. |
 | `t2s.js` | Generated Traditional → Simplified character map for the 繁／简 toggle. |
 | `lib/tibetan-date.js` | Vendored Tibetan calendar calculator (Phugpa). |
 | `lib/tib-days.js` | Special days: 修持日, 薈供日, festivals, 龍王食子 宜／不宜 tables. |
@@ -39,6 +40,7 @@ Audio practice (`data/<id>/manifest.json`):
 {
   "id": "molizhi", "title": "摩利支天法", "subtitle": "…",
   "files": { "a": "audio.mp3" },          // file key -> file name; a section's "file" picks one (default first)
+  "hd": { "a": "audio.1a2b3c4d.m4a" },  // optional: HD file per file key, used when HD is on for this practice or ritual
   "dur": 233.0,
   "sections": [
     { "id": "qq", "kind": "prayer", "label": "祈請文 × 3", "text": "…",
@@ -67,6 +69,7 @@ One `localStorage` record, `paw:settings` (`v: 2`): script (繁/简), caption mo
 - Foreground playback uses Web Audio scheduling with short crossfades at chant loop points.
 - For lock-screen playback, the whole plan is rendered with `OfflineAudioContext` (32 kHz, or 22.05 kHz past 15 min) into a WAV blob played by one `<audio>` element, with Media Session metadata and prev/next/seek handlers. Plans longer than 45 min fall back to live Web Audio.
 - A Screen Wake Lock is held while playing (toggle ☀ 螢幕常亮, on by default).
+- HD (player toggle, per practice or ritual, stored in `G.hd`): plays the manifest's `hd` files instead, decodes and renders at a higher rate (44.1 kHz render up to 15 min, 32 kHz up to 40 min; plans past 40 min use the same rates as standard). The files download only when HD is turned on; offline without them, the player falls back to standard. Hidden in bundled builds (`self.BUNDLED`).
 
 ## Releasing a change
 
@@ -87,7 +90,7 @@ Source recordings are GarageBand exports (Share → Export Song to Disk, WAVE). 
 
 Per recording:
 
-1. Convert to mono and encode as 64 kb/s MP3 (`ffmpeg -ac 1 -b:a 64k`).
+1. Convert to mono and encode as 64 kb/s MP3 (`ffmpeg -ac 1 -b:a 64k`). For HD, cut the same span from the source (mono mix), encode AAC 160 kb/s (`afconvert -f m4af -d aac -b 160000 -q 127`), name it `<stem>.<sha1[:8]>.m4a` and add it to the manifest's `hd`. Check alignment by cross-correlating the decoded HD file with the source (lag 0, same sample count as the decoded MP3).
 2. Transcribe prayers with faster-whisper large-v3 (no initial prompt), then match to the reference text by pinyin to place each character. Whisper hallucinates on mantras, so mantra captions come from the known text plus onset detection.
 3. Find chant repetitions by MFCC/chroma autocorrelation and template matching (`pipeline/common.py`, `make_<id>.py`); re-cut long chant blocks with DTW against a median repetition (`pipeline/realign.py`). If a melody alternates over two repetitions, the period finder can lock onto two reps: check the autocorrelation at half the period.
 4. Write `data/<id>/manifest.json`, add the practice to `practices.json`, run `tools/build_t2s.py`, bump `sw.js`.
