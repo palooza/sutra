@@ -189,6 +189,48 @@ li.ei{border-bottom:1px solid var(--line);padding:4px 0}
 .tgl{position:relative;min-height:44px;font-size:15px;padding:0 16px;margin-left:auto}
 .tgl[aria-pressed=true]{background:#e7a92f2e;border-color:var(--gold2);color:var(--gold2)}
 .tgl[aria-pressed=false]{color:var(--dim);border-color:var(--line)}
+/* reader */
+.rbar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:4px 0 8px}
+.spd{display:flex;align-items:center;gap:8px;color:var(--dim);font-size:14px;flex:1;min-width:220px}
+.spd input{flex:1;accent-color:var(--gold)}
+.spd output{color:var(--ink);font-size:14px;min-width:68px}
+#rdoc{margin:14px 0 20px}
+.rs{background:#ffffff08;border:1px solid var(--line);border-radius:14px;padding:12px 16px 14px;margin-bottom:12px;scroll-margin-top:30vh}
+.rs h3{margin:0 0 6px;font:700 16px/1.4 var(--serif);color:var(--gold2);display:flex;gap:8px;align-items:baseline}
+.rs h3 small{font:400 13px var(--sans);color:var(--dim)}
+.rs h3 .rep{margin-left:auto;font:600 13px var(--sans);color:var(--gold2)}
+.rl{margin:0;padding:2px 4px;border-radius:6px;font:500 clamp(19px,3.4vw,23px)/1.8 var(--serif);letter-spacing:.04em;cursor:pointer;color:#f3eee2b0}
+.rl i{display:inline-block;width:.45em}
+.rl b{font-weight:500;color:#f3eee270}
+.guide .rl span.d{color:#ffd57a}
+.guide .rl.on{background:#e7a92f14;color:var(--ink)}
+.plain .rl{color:var(--ink);cursor:default}
+.rs.note{background:#2f4fa022;border-color:#4b66b8;border-style:dashed}
+.rs.note h3{color:#a9bdf5}
+.rs.note h3::before{content:"◎";margin-right:2px}
+.rs.note .rl{font:400 16px/1.7 var(--sans);color:#d5ddf5}
+.rs.chant .rl{color:#f6e2b4}
+.rs.cur{border-color:var(--gold)}
+.tally{margin-top:8px;min-height:40px;font-size:15px}
+.tally.full{background:#2f7d4f;border-color:#5fbf86;color:#fff}
+.guide .tally{display:none}
+#rret{margin:10px 0 20px;text-align:center}
+#rtrans{position:sticky;bottom:0;z-index:5;justify-content:center;background:linear-gradient(#151a3300,#151a33 35%);padding:18px 0 calc(12px + env(safe-area-inset-bottom));margin:0}
+#counter{position:fixed;inset:0;z-index:40;background:#0b0e20fb;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:24px;text-align:center;user-select:none;-webkit-user-select:none;touch-action:manipulation}
+#counter .cl{color:var(--gold2);font:700 20px var(--serif)}
+#counter .ctx{font:500 clamp(20px,4.5vw,28px)/1.6 var(--serif);max-width:640px}
+#counter .cn{font:700 clamp(72px,22vw,140px)/1 var(--serif);color:var(--gold2)}
+#counter .cn span{font-size:.3em;color:var(--dim);margin-left:8px}
+#counter .cr{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:320px}
+#counter .cr i{width:12px;height:12px;border-radius:50%;background:#ffffff22}
+#counter .cr i.on{background:var(--gold2)}
+#counter .ch{color:var(--dim);font-size:14px;margin:6px 0}
+#counter .cb{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
+.badge.rd{color:#a9bdf5;border-color:#4b66b8}
+li.read .nm{color:#a9bdf5}
+li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
+.openread{min-height:36px;padding:0 12px;font-size:14px}
+.readcue{margin:10px 0;padding:12px 16px;border:1px dashed #4b66b8;border-radius:14px;background:#2f4fa022}.readcue p{margin:0 0 8px;color:#d5ddf5}.readcue .play{margin:0;justify-content:flex-start}
 [hidden]{display:none!important}
 #transport{position:sticky;bottom:0;z-index:5;justify-content:center;background:linear-gradient(#151a3300,#151a33 35%);padding:18px 0 calc(12px + env(safe-area-inset-bottom));margin:0}
 @media(max-width:480px){.pc{grid-template-columns:48px minmax(0,1fr) auto;padding:12px;gap:12px}.pc .ic{width:48px;height:48px;font-size:21px}.pc .t{font-size:18px}}
@@ -251,6 +293,31 @@ li.ei{border-bottom:1px solid var(--line);padding:4px 0}
     <div class="erow"><button class="main" id="edone">完成</button><button id="edel">刪除這個儀軌</button></div>
   </section>
 
+  <section id="reader" hidden>
+    <div class="ph"><h1 id="rtitle"></h1><button class="star" id="rstar" aria-pressed="false" aria-label="加入常用" data-tip="加入常用">☆</button></div>
+    <p class="sub" id="rsub"></p>
+    <div class="rbar">
+      <span class="seg" id="rmode"><button data-m="guide" aria-pressed="true">引導閱讀</button><button data-m="plain" aria-pressed="false">自行閱讀</button></span>
+      <label class="spd" id="rspdw">速度<input type="range" id="rspeed" min="60" max="360" step="10"><output id="rspd"></output></label>
+    </div>
+    <p class="tiny" id="rhint">引導閱讀會依速度逐字上色並自動捲動；遇到「觀想」或提示會停下，持咒 × N 會出現計數器。點任一行可從那裡開始。</p>
+    <div id="rdoc"></div>
+    <div id="rret" hidden><button class="main" id="rretb">完成，回到儀軌 ›</button></div>
+    <div class="play" id="rtrans">
+      <button class="ic" id="rprev" aria-label="上一段" title="上一段"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="3" y="4" width="2.5" height="12"/><path d="M17 4v12L7 10z"/></svg></button>
+      <button class="main" id="rgo">▶ 開始</button>
+      <button class="ic" id="rnext" aria-label="下一段" title="下一段"><svg width="20" height="20" viewBox="0 0 20 20" fill="currentColor" aria-hidden="true"><rect x="14.5" y="4" width="2.5" height="12"/><path d="M3 4v12l10-6z"/></svg></button>
+    </div>
+    <div id="counter" hidden role="dialog" aria-label="持咒計數">
+      <div class="cl" id="ctlabel"></div>
+      <div class="ctx" id="cttext"></div>
+      <div class="cn"><b id="ctn">0</b><span id="ctof">/ 7</span></div>
+      <div class="cr" id="ctring"></div>
+      <p class="ch">點螢幕任意處計數一遍</p>
+      <div class="cb"><button id="ctminus">− 1</button><button id="ctskip">完成，繼續 ›</button><button id="ctpause">暫停</button></div>
+    </div>
+  </section>
+
   <section id="player" hidden>
     <div class="ph"><h1 id="ptitle"></h1><button class="pedit" id="pedit" hidden data-tip="編輯這個儀軌">編輯</button><button class="star" id="pstar" aria-pressed="false" aria-label="加入常用" data-tip="加入常用">☆</button></div>
     <p class="sub" id="psub"></p>
@@ -265,6 +332,7 @@ li.ei{border-bottom:1px solid var(--line);padding:4px 0}
         <div class="bar"><b id="bar"></b></div>
       </div>
     </div>
+    <div class="readcue note" id="readcue" hidden><p>📖 儀軌播放到閱讀的部分：<b id="rcname"></b>。讀完後回來會從下一段接著播放。</p><div class="play"><button class="main" id="rcopen">開啟閱讀 ›</button><button id="rcskip">略過，繼續播放</button></div></div>
     <div class="seg capm"><span class="seg" id="capmode"><button data-v="on" aria-pressed="true">逐字上色</button><button data-v="off" aria-pressed="false">只顯示文字</button></span><button id="awake" class="tgl" aria-pressed="true" data-tip="播放時螢幕不會自動關閉">☀ 螢幕常亮</button></div>
     <h2>順序 <small>點任一段即從該段開始播放</small></h2>
     <ol id="outline"></ol>
