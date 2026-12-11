@@ -13,7 +13,7 @@
 <link rel="icon" href="icons/icon-192.png">
 <style>
 :root{color-scheme:dark;--bg:#151a33;--ink:#f3eee2;--dim:#bfc3d6;--gold:#e7a92f;--gold2:#f6cf6b;--line:#2e3560;--card:#fbf7ee;--cink:#2a2233;
---serif:"Noto Serif TC","Songti TC","STSong","Source Han Serif TC",serif;--sans:"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
+--serif:"Noto Serif TC","Songti TC","STSong","Source Han Serif TC",serif;--kai:"Kaiti TC","STKaiti","BiauKai","DFKai-SB","KaiTi","TW-Kai",var(--serif);--sans:"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
 html,body{background:var(--bg)}
 body{margin:0;color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip;min-height:100vh;background:radial-gradient(120% 70% at 50% -10%,#2b3468 0%,var(--bg) 60%) fixed;
@@ -53,10 +53,31 @@ h1{font:700 clamp(28px,6vw,42px)/1.1 var(--serif);margin:0 0 4px;letter-spacing:
 .cap i{display:inline-block;width:.45em}
 .cap .pu{color:#2a223366;font-weight:500}
 .cap.off span[data-i]{background:none;color:var(--cink)}
-.art{margin:0;padding:0;border:0;border-radius:8px;min-height:0;width:100%;display:grid;place-items:center;background:transparent;cursor:zoom-in}
+.art{margin:0;padding:0;border:0;border-radius:8px;min-height:0;width:100%;display:grid;place-items:center;align-content:center;background:transparent;cursor:zoom-in}
 .art img{display:block;max-width:100%;max-height:min(62vh,560px);object-fit:contain}
-.artname{display:block;margin-bottom:8px;color:#a3261c;font:600 16px var(--serif);letter-spacing:.1em}
+.artname{display:block;margin-top:10px;color:#7a4a3a;font:400 14px/1.4 var(--kai);letter-spacing:.35em;text-indent:.35em}
 .artname:empty{display:none}
+.lab span:first-child{flex:1}
+#fsb{min-height:28px;min-width:28px;margin:-4px -8px -4px 0;padding:0;border:0;display:inline-grid;place-content:center;color:#6a5a72;flex:none}
+#fsb:hover{color:var(--cink)}
+#fsb .x,.full #fsb .o{display:none}.full #fsb .x{display:block}
+/* captions and image side by side (wide landscape screens) */
+.card.split{display:grid;grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);column-gap:24px;align-items:center}
+.card.split .lab,.card.split .bar{grid-column:1/-1}
+.card.split .win{height:min(56vh,520px)}
+.card.split .art img{max-height:min(56vh,520px)}
+.stage:has(.split){grid-template-columns:200px minmax(0,1fr)}
+main:has(#player:not([hidden]) .card.split){max-width:1240px}
+/* full-screen captions */
+body.full{overflow:hidden}
+.full .stage .card{position:fixed;inset:0 0 calc(84px + env(safe-area-inset-bottom));z-index:20;border-radius:0;display:flex;flex-direction:column;padding:max(14px,env(safe-area-inset-top)) max(5vw,20px) 14px}
+.full .stage .card.split{display:grid;grid-template-rows:auto minmax(0,1fr) auto}
+.full .stage .card .win{flex:1;height:auto;max-width:1100px;width:100%;margin:0 auto}
+.full .stage .card.split .win{height:100%}
+.full .stage .card .art{flex:1;min-height:0}
+.full .stage .card .art img{max-height:calc(100vh - 200px)}
+.full .cap{font-size:clamp(26px,4.4vw,46px);padding:6vh 0}
+.full #transport{position:fixed;left:0;right:0;bottom:0;z-index:21;height:calc(84px + env(safe-area-inset-bottom));align-content:flex-start;padding:18px 0 0;background:var(--bg)}
 #zoom{position:fixed;inset:0;z-index:50;background:#0c0e1cf2;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:10px;padding:16px;cursor:zoom-out}
 #zoom img{max-width:100%;max-height:calc(100vh - 120px);object-fit:contain}
 #zoom p{margin:0;text-align:center;color:var(--dim);font-size:13px;line-height:1.5}
@@ -384,9 +405,9 @@ li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
         <div class="n"><div class="big" id="cnt">—</div><div class="of" id="of">準備</div></div>
       </div>
       <div class="card">
-        <div class="lab"><span id="sec">載入中</span><span id="rec"></span></div>
+        <div class="lab"><span id="sec">載入中</span><span id="rec"></span><button id="fsb" aria-label="全螢幕" title="全螢幕"><svg class="o" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg><svg class="x" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5.5 1.5v4h-4M14.5 5.5h-4v-4M10.5 14.5v-4h4M1.5 10.5h4v4"/></svg></button></div>
         <div class="win"><div class="cap" id="cap"></div></div>
-        <button class="art" id="art" hidden aria-label="放大佛像"><span class="artname" id="artname"></span><img id="artimg" alt=""></button>
+        <button class="art" id="art" hidden aria-label="放大佛像"><img id="artimg" alt=""><span class="artname" id="artname"></span></button>
         <div class="bar"><b id="bar"></b></div>
       </div>
     </div>
