@@ -3,5 +3,19 @@
   {"id": "dabai-sangai", "title": "大白傘蓋佛母回遮法", "subtitle": "整套儀軌・十一段", "files": ["manifest.json", "audio.mp3"]},
   {"id": "molizhi", "title": "摩利支天法", "subtitle": "祈請・讚偈・祈願・心咒", "files": ["manifest.json", "audio.mp3"]},
   {"id": "longwang", "title": "龍王法", "subtitle": "祈請・龍王咒・龍歌", "files": ["manifest.json", "audio.mp3"]},
-  {"id": "weisang", "title": "煨桑儀軌（前半）", "subtitle": "發願・皈依・四無量心・桑供文", "files": ["manifest.json", "audio.mp3"]}
+  {"id": "weisang", "title": "煨桑儀軌（前半）", "subtitle": "發願・皈依・四無量心・桑供文", "files": ["manifest.json", "audio.mp3"]},
+  {"id": "chaodu-kaishi", "title": "超度・開示", "subtitle": "放下・從夢中醒來", "files": ["manifest.json", "audio.mp3"]},
+  {"id": "chaodu-chanhui", "title": "懺悔・皈依", "subtitle": "懺悔偈・禮佛懺悔・皈依咒", "files": ["manifest.json", "audio.mp3"]},
+  {"id": "jingang-saduo", "title": "金剛薩埵", "subtitle": "祈請・百字明・心咒", "files": ["manifest.json", "audio.mp3"]},
+  {"id": "wenshu", "title": "文殊菩薩", "subtitle": "祈請・心咒", "files": ["manifest.json", "audio.mp3"]},
+  {"id": "dizang", "title": "地藏菩薩", "subtitle": "祈請・滅定業真言", "files": ["manifest.json", "audio.mp3"]},
+  {"id": "yaoshi", "title": "藥師佛", "subtitle": "祈請・心咒・藥王藥上菩薩", "files": ["manifest.json", "audio.mp3"]},
+  {"id": "lianshi", "title": "蓮花生大士", "subtitle": "祈請・蓮師心咒", "files": ["manifest.json", "audio.mp3"]},
+  {"id": "guanyin", "title": "觀世音菩薩", "subtitle": "祈請・六字大明咒・長調", "files": ["manifest.json", "audio.mp3"]},
+  {"id": "lvdumu", "title": "綠度母", "subtitle": "祈請・心咒", "files": ["manifest.json", "audio.mp3"]},
+  {"id": "amituo", "title": "阿彌陀佛", "subtitle": "祈請・聖號", "files": ["manifest.json", "audio.mp3"]},
+  {"id": "daguangming", "title": "大光明灌頂咒", "subtitle": "祈請毗盧遮那佛・灌頂咒", "files": ["manifest.json", "audio.mp3"]},
+  {"id": "baisangai-xin", "title": "大白傘蓋佛母心咒", "subtitle": "祈請・心咒", "files": ["manifest.json", "audio.mp3"]},
+  {"id": "dari", "title": "大日如來", "subtitle": "祈請・大日如來咒", "files": ["manifest.json", "audio.mp3"]},
+  {"id": "chaodu-huixiang", "title": "超度・迴向", "subtitle": "迴向", "files": ["manifest.json", "audio.mp3"]}
 ]
