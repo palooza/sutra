@@ -5,7 +5,7 @@ import glob, json, os, opencc
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 cc = opencc.OpenCC('t2s')
 text = ''
-for f in ['index.html', 'app.js', 'practices.json', 'rituals.json', 'lib/tib-days.js'] + glob.glob(os.path.join(root, 'data/*/manifest.json')):
+for f in ['index.html', 'app.js', 'practices.json', 'rituals.json', 'notes.json', 'lib/tib-days.js'] + glob.glob(os.path.join(root, 'data/*/manifest.json')):
     text += open(os.path.join(root, f), encoding='utf-8').read()
 m = {}
 for c in sorted(set(text)):

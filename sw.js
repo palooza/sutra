@@ -1,6 +1,6 @@
 // Offline cache: app shell + every practice's data. Bump VERSION when files change.
-const VERSION = 'v14';
-const SHELL = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'practices.json', 'rituals.json', 't2s.js', 'lib/tibetan-date.js', 'lib/tib-days.js',
+const VERSION = 'v15';
+const SHELL = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'practices.json', 'rituals.json', 'notes.json', 't2s.js', 'lib/tibetan-date.js', 'lib/tib-days.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
