@@ -20,7 +20,7 @@
   {"id": "baisangai-xin", "title": "大白傘蓋佛母心咒", "cat": "心咒", "subtitle": "祈請・心咒", "files": ["manifest.json", "audio.mp3"], "img": "baisangai"},
   {"id": "dari", "title": "大日如來", "cat": "心咒", "subtitle": "祈請・大日如來咒", "files": ["manifest.json", "audio.mp3"], "img": "dari"},
   {"id": "chaodu-huixiang", "title": "超度・心經・迴向", "cat": "超度", "subtitle": "心經・迴向", "files": ["manifest.json", "audio.mp3"], "img": "boruo"},
-  {"id": "longwang-shizi", "title": "龍王食子甘露乳流", "subtitle": "閱讀・持咒計數", "kind": "text", "files": ["manifest.json"], "img": "longwang"},
-  {"id": "longwang-tancheng", "title": "龍王壇城儀軌", "subtitle": "閱讀・持咒計數", "kind": "text", "files": ["manifest.json"], "img": "longwang"},
-  {"id": "yanmo-zan", "title": "閻摩護法王內修讚文", "subtitle": "閱讀", "kind": "text", "files": ["manifest.json"], "img": "wenshu"}
+  {"id": "longwang-shizi", "title": "龍王食子甘露乳流", "tab": "seq", "subtitle": "閱讀・持咒計數", "kind": "text", "files": ["manifest.json"], "img": "longwang"},
+  {"id": "longwang-tancheng", "title": "龍王壇城儀軌", "tab": "seq", "subtitle": "閱讀・持咒計數", "kind": "text", "files": ["manifest.json"], "img": "longwang"},
+  {"id": "yanmo-zan", "title": "閻摩護法王內修讚文", "cat": "修法", "subtitle": "閱讀", "kind": "text", "files": ["manifest.json"], "img": "wenshu"}
 ]
