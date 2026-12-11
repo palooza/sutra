@@ -303,12 +303,11 @@ function calDay(mon, days) {
   if (d.dates.length > 1) notes.push(`缺日：本月曆算沒有${d.dates.filter(n => n !== d.date).map(cnDay).join('、')}，其節日與宜忌標示在前一天，也就是本日。`);
   // 龍王食子 for every lunar date on this civil day
   let naga = '', nagaGood = false;
-  if (mon.isLeapMonth) naga = '閏月：龍王食子日期依正月計算，本日不列宜忌。';
-  else {
+  if (!mon.isLeapMonth) {
     const r = NAGA[mon.month], ks = d.dates.map(n => [n, kind(mon.month, n)]);
     const g = ks.some(([, k]) => k === 'g' || k === 'x'), b = ks.some(([, k]) => k === 'b' || k === 'x');
     nagaGood = g && !b;
-    naga = g && b ? '原文同時列為宜與不宜。' : g ? `<b>宜</b>施放龍王食子。${esc(r.n)}。` : b ? '不宜施放龍王食子。' : (mon.month === 10 ? esc(r.n) + '。' : '本日未列宜忌。');
+    naga = g && b ? '原文同時列為宜與不宜。' : g ? `<b>宜</b>施放龍王食子。${esc(r.n)}。` : b ? '不宜施放龍王食子。' : '';
   }
   const links = new Map();
   for (const o of obs) for (const id of o.link || []) links.set(id, '');
@@ -317,10 +316,10 @@ function calDay(mon, days) {
   const name = id => anyById(id).title;
   el.innerHTML = `<h3>${wd.getFullYear()} 年 ${wd.getMonth() + 1} 月 ${wd.getDate()} 日・週${WK[wd.getDay()]}</h3>`
     + `<p class="tib">藏曆 <b>${tibLabel(mon, d)}</b>${d.dates.length > 1 ? `（含缺日${d.dates.filter(n => n !== d.date).map(cnDay).join('、')}）` : ''}<br><small>${y.tibYearNum} 年・${ELEM[y.element] || ''}${ANIMAL[y.animal] || ''}年（${GENDER[y.gender] || ''}${ELEM[y.element] || ''}）・第 ${y.rabjungCycle} 勝生周第 ${y.rabjungYear} 年</small></p>`
-    + (obs.length ? `<ul class="obs">${obs.map(o => `<li class="${o.big ? 'big' : ''}"><b>${esc(o.t)}</b>${o.tsok ? `<span class="chip">${esc(o.tsokName || '薈供日')}</span>` : ''}<br>${esc(o.d)}</li>`).join('')}</ul>` : '<p class="dim">本日不是常見的節日或修持日。</p>')
+    + (obs.length ? `<ul class="obs">${obs.map(o => `<li class="${o.big ? 'big' : ''}"><b>${esc(o.t)}</b>${o.tsok ? `<span class="chip">${esc(o.tsokName || '薈供日')}</span>` : ''}<br>${esc(o.d)}</li>`).join('')}</ul>` : '')
     + (TD.MONTHS[mon.month] && !mon.isLeapMonth ? `<p class="mo">本日在<b>${esc(TD.MONTHS[mon.month].t)}</b>中。</p>` : '')
-    + notes.map(n => `<p class="nt">${n}</p>`).join('')
-    + `<p class="naga"><b>龍王食子</b>：${naga}</p>`
+    + (obs.length || naga ? notes : []).map(n => `<p class="nt">${n}</p>`).join('')
+    + (naga ? `<p class="naga"><b>龍王食子</b>：${naga}</p>` : '')
     + (links.size ? `<p class="go">${[...links.keys()].map(id => `<a href="#${id}">打開${esc(name(id))} ›</a>`).join('')}</p>` : '');
 }
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
