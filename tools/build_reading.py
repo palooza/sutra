@@ -4,7 +4,9 @@ import json, os, re, sys
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 src = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser('~/mantra_paw/texts')
 ITEMS = [('longwang-shizi', 'rituals/longwang-shizi-ruliu.txt', '龍王食子甘露乳流', '閱讀・持咒計數'),
-         ('longwang-tancheng', 'rituals/longwang-tancheng.txt', '龍王壇城儀軌', '閱讀・持咒計數')]
+         ('longwang-tancheng', 'rituals/longwang-tancheng.txt', '龍王壇城儀軌', '閱讀・持咒計數'),
+         ('weisang-full', 'rituals/weisang.txt', '煨桑儀軌（完整）', '發願・桑供・觀想・迴向')]
+IMG = {'longwang-shizi': 'longwang', 'longwang-tancheng': 'longwang', 'weisang-full': 'lianshi-shu'}
 def parse(path):
     secs, cur = [], None
     for line in open(path, encoding='utf-8'):
@@ -33,6 +35,6 @@ for pid, rel, title, sub in ITEMS:
     os.makedirs(os.path.join(root, 'data', pid), exist_ok=True)
     json.dump({'id': pid, 'title': title, 'subtitle': sub, 'kind': 'text', 'sections': secs},
               open(os.path.join(root, 'data', pid, 'manifest.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
-    plist = [p for p in plist if p['id'] != pid] + [{'id': pid, 'title': title, 'subtitle': sub, 'kind': 'text', 'files': ['manifest.json']}]
+    plist = [p for p in plist if p['id'] != pid] + [{'id': pid, 'title': title, 'subtitle': sub, 'kind': 'text', 'files': ['manifest.json'], 'img': IMG[pid]}]
     print(pid, len(secs), 'sections')
 open(os.path.join(root, 'practices.json'), 'w', encoding='utf-8').write('[\n' + ',\n'.join('  ' + json.dumps(p, ensure_ascii=False) for p in plist) + '\n]\n')

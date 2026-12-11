@@ -19,5 +19,6 @@
   {"id": "dari", "title": "大日如來", "subtitle": "祈請・大日如來咒", "files": ["manifest.json", "audio.mp3"], "img": "dari"},
   {"id": "chaodu-huixiang", "title": "超度・心經・迴向", "subtitle": "心經・迴向", "files": ["manifest.json", "audio.mp3"], "img": "boruo"},
   {"id": "longwang-shizi", "title": "龍王食子甘露乳流", "subtitle": "閱讀・持咒計數", "kind": "text", "files": ["manifest.json"], "img": "longwang"},
-  {"id": "longwang-tancheng", "title": "龍王壇城儀軌", "subtitle": "閱讀・持咒計數", "kind": "text", "files": ["manifest.json"], "img": "longwang"}
+  {"id": "longwang-tancheng", "title": "龍王壇城儀軌", "subtitle": "閱讀・持咒計數", "kind": "text", "files": ["manifest.json"], "img": "longwang"},
+  {"id": "weisang-full", "title": "煨桑儀軌（完整）", "subtitle": "發願・桑供・觀想・迴向", "kind": "text", "files": ["manifest.json"], "img": "lianshi-shu"}
 ]
