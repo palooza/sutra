@@ -28,7 +28,7 @@ function migrateV1(s) { // v1 kept one record per practice: paw:<id> = {startAt,
 function normG(s) {
   const counts = {};
   if (s.counts && typeof s.counts === 'object') for (const [p, c] of Object.entries(s.counts)) if (c && typeof c === 'object') counts[p] = { ...c };
-  return { v: SV, script: s.script === 's' ? 's' : 't', caps: s.caps !== false, awake: s.awake !== false, rspeed: Math.max(60, Math.min(360, +s.rspeed || 150)), rmode: s.rmode === 'plain' ? 'plain' : 'guide', tab: TABS.includes(s.tab) ? s.tab : '',
+  return { v: SV, script: s.script === 's' ? 's' : 't', caps: s.caps !== false, view: s.view === 'img' ? 'img' : 'cap', awake: s.awake !== false, rspeed: Math.max(60, Math.min(360, +s.rspeed || 150)), rmode: s.rmode === 'plain' ? 'plain' : 'guide', tab: TABS.includes(s.tab) ? s.tab : '',
     favs: Array.isArray(s.favs) ? [...new Set(s.favs.filter(x => typeof x === 'string'))] : [], counts,
     seqs: Array.isArray(s.seqs) ? s.seqs.filter(q => q && typeof q.id === 'string' && /^u/.test(q.id)).map(q => ({ id: q.id, title: String(q.title || '我的儀軌'),
       items: Array.isArray(q.items) ? q.items.filter(it => it && typeof it.p === 'string').map(it => ({ k: String(it.k || newKey()), p: it.p })) : [] })) : [] };
@@ -139,7 +139,7 @@ function installHint() {
 }
 
 // ---------- home: 常用 / 全部 / 藏曆 ----------
-const card = p => `<a class="pc${p.seq ? ' sq' : ''}" href="#${p.id}"><span class="ic">${esc(p.seq ? '軌' : p.title[0])}</span>
+const card = p => `<a class="pc${p.seq ? ' sq' : ''}" href="#${p.id}"><span class="ic">${esc(p.seq ? '軌' : p.title[0])}${p.img ? `<img src="img/thangka/${p.img}-h.jpg" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
     <span><span class="t">${esc(p.title)}</span>${p.builtin ? '<span class="badge">內建</span>' : ''}${p.kind === 'text' ? '<span class="badge rd">閱讀</span>' : ''}<br><span class="s">${esc(p.subtitle)}</span></span><span class="go">›</span></a>`;
 const starBtn = p => `<button class="star" data-fav="${p.id}" aria-pressed="${isFav(p.id)}" aria-label="${isFav(p.id) ? '從常用移除' : '加入常用'}">${isFav(p.id) ? '★' : '☆'}</button>`;
 const seqCard = q => ({ id: 'seq:' + q.id, seq: true, builtin: !q.id.startsWith('u'), title: q.title, subtitle: q.subtitle || seqInfo(q) });
@@ -350,9 +350,24 @@ function capHTML(text) {
   let i = 0;
   return lines(text).map((l, li) => `<span class="ln" data-l="${li}">` + (l.match(/[A-Za-z]+|[\s\S]/gu) || []).map(ch => ch === ' ' ? '<i></i>' : PUN.includes(ch) ? `<b class="pu">${ch}</b>` : `<span data-i="${i++}">${esc(ch)}</span>`).join('') + '</span>').join('');
 }
+// ---------- 佛像 (img/thangka.json): head thumbnails on cards, full image in the player instead of captions ----------
+let ART = null;
+const loadArt = () => ART || (ART = fetch('img/thangka.json').then(r => r.json()).catch(() => { ART = null; return {} }));
+const imgOf = pid => (LIST.find(p => p.id === pid) || {}).img || '';
+function setArt(pid) {
+  const k = imgOf(pid), show = G.view === 'img' && !!k;
+  $('art').hidden = !show; $('cap').parentNode.hidden = show; $('capmode').hidden = show;
+  if (k && $('art').dataset.k !== k) { $('art').dataset.k = k; $('artimg').src = `img/thangka/${k}.jpg` }
+}
+async function zoom(k) {
+  if (!k) return;
+  const A = await loadArt(), a = A[k] || {};
+  $('zimg').src = `img/thangka/${k}.jpg`; $('zcap').textContent = a.title || ''; $('zcred').textContent = a.credit || '';
+  $('zlink').href = a.url || '#'; $('zlink').hidden = !a.url; $('zoom').hidden = false;
+}
 function paint(sec, T, tb, end, key) {
   const cap = $('cap');
-  if (lastKey !== key) { cap.innerHTML = capHTML(sec.text); lastKey = key; lastLine = -1; cap.style.transform = 'translateY(0)' }
+  if (lastKey !== key) { cap.innerHTML = capHTML(sec.text); lastKey = key; lastLine = -1; cap.style.transform = 'translateY(0)'; setArt(sec.pid) }
   const sp = cap.querySelectorAll('span[data-i]'); let curLine = 0;
   for (let i = 0; i < sp.length; i++) {
     const a = T[i], b = i + 1 < T.length ? T[i + 1] : Math.min(a + 0.5, end);
@@ -555,7 +570,7 @@ function stopAll() {
 function idleView() {
   const s = M.sections[M.order[0]] || { label: '尚無內容', text: '' };
   $('sec').textContent = s.group ? `${s.group}・${s.label}` : s.label; $('rec').textContent = ''; $('cnt').textContent = '—'; $('of').textContent = '準備'; $('bar').style.width = '0';
-  lastKey = ''; $('cap').innerHTML = capHTML(s.text); $('cap').style.transform = 'translateY(0)'; beads(0, Math.max(1, M.order.length));
+  lastKey = ''; setArt(s.pid || PID); $('cap').innerHTML = capHTML(s.text); $('cap').style.transform = 'translateY(0)'; beads(0, Math.max(1, M.order.length));
   for (const li of $('outline').children) li.classList.remove('cur');
   setBtns();
 }
@@ -653,6 +668,7 @@ function next() {
 }
 function ui() {
   outline(); $('cap').classList.toggle('off', !G.caps);
+  for (const b of $('viewmode').children) b.setAttribute('aria-pressed', String(b.dataset.v === G.view));
   for (const b of $('capmode').children) b.setAttribute('aria-pressed', String((b.dataset.v === 'on') === G.caps));
   $('awake').setAttribute('aria-pressed', String(G.awake)); $('awake').hidden = !('wakeLock' in navigator);
   const f = isFav(PID); $('pstar').textContent = f ? '★' : '☆'; $('pstar').setAttribute('aria-pressed', String(f));
@@ -669,7 +685,7 @@ async function fetchBuf(url, tag = '') {
 async function practiceManifest(id, k) { // k: ritual item key (prefixes ids so two items never clash)
   const m = await (await fetch(`data/${id}/manifest.json`)).json(), files = {};
   for (const [fk, f] of Object.entries(m.files)) files[(k ? k + ':' : '') + fk] = `data/${id}/${f}`;
-  if (k) m.sections = m.sections.map(s => ({ ...s, id: k + '/' + s.id, file: k + ':' + s.file, group: m.title, gi: k }));
+  m.sections = m.sections.map(s => k ? { ...s, id: k + '/' + s.id, file: k + ':' + s.file, group: m.title, gi: k, pid: id } : { ...s, pid: id });
   m.files = files; return m;
 }
 async function seqManifest(id) {
@@ -947,6 +963,7 @@ async function reader(id) {
   $('rret').hidden = !R.ret; if (R.ret) $('rretb').textContent = `完成，回到「${R.ret.title}」›`;
   $('rtitle').textContent = R.M.title || p.title; $('rsub').textContent = R.M.subtitle || ''; document.title = R.M.title || p.title;
   showNotes($('rnotes'), [id]);
+  { const k = imgOf(id); $('rart').hidden = !k; if (k) $('rart').innerHTML = `<img src="img/thangka/${k}-h.jpg" alt="">` }
   rstarUI(); rrender(); rmodeUI(); if (G.rmode === 'guide') rmark(); rbtns();
 }
 function route() {
@@ -969,6 +986,11 @@ addEventListener('keydown', e => {
   if ($('player').hidden || e.target.tagName === 'INPUT') return;
   if (e.code === 'Space') { e.preventDefault(); go() } else if (e.key === 'ArrowLeft') prev(); else if (e.key === 'ArrowRight') next();
 });
+$('viewmode').onclick = e => { const v = e.target.dataset.v; if (!v) return; G.view = v; ui(); const c = curSection(); const s = M && M.sections[c === -1 ? M.order[0] : c.si]; setArt(s ? s.pid : PID) };
+$('art').onclick = () => zoom($('art').dataset.k);
+$('rart').onclick = () => zoom(imgOf(R.id));
+$('zoom').onclick = e => { if (!e.target.closest('a')) $('zoom').hidden = true };
+addEventListener('keydown', e => { if (e.key === 'Escape') $('zoom').hidden = true });
 $('capmode').onclick = e => { const v = e.target.dataset.v; if (v) { G.caps = v === 'on'; ui() } };
 $('awake').onclick = () => { G.awake = !G.awake; ui(); wake(G.awake); tipFlash($('awake')) };
 $('rcopen').onclick = () => { if (cue) openRead(cue.si) };

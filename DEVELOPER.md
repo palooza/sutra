@@ -17,7 +17,7 @@ Phones need HTTPS (GitHub Pages) to install the app and use it offline. Add `?de
 | `index.html` | Markup and CSS for every screen (home tabs 常用 / 練習 / 儀軌 / 藏曆, player, reader, ritual editor). |
 | `app.js` | All app logic: library, player, reader, ritual playlists, Tibetan calendar UI, settings, service-worker status. |
 | `sw.js` | Service worker. Precaches the shell and every practice listed in `practices.json`. |
-| `practices.json` | List of practices: `{id, title, subtitle, kind?, files[]}`. `kind: "text"` marks a reading-only practice. `files` are fetched from `data/<id>/` and precached. |
+| `practices.json` | List of practices: `{id, title, subtitle, kind?, img?, files[]}`. `kind: "text"` marks a reading-only practice. `files` are fetched from `data/<id>/` and precached. |
 | `rituals.json` | Built-in 儀軌 playlists: `{id, title, subtitle, items[]}`; an item is `{k, p}` (practice id) or `{k, t}` (text-only step, skipped in playback). `k` is a unique key within the ritual. |
 | `data/<id>/manifest.json` | One practice: sections, timings, captions (see below). |
 | `data/<id>/*.mp3` | 64 kb/s mono audio. One continuous file per recording; sections are time offsets, never cut clips. |
@@ -26,6 +26,9 @@ Phones need HTTPS (GitHub Pages) to install the app and use it offline. Add `?de
 | `lib/tib-days.js` | Special days: 修持日, 薈供日, festivals, 龍王食子 宜／不宜 tables. |
 | `tools/build_t2s.py` | Rebuilds `t2s.js`. |
 | `tools/build_reading.py` | Builds text-only practices from the `texts/` folder. |
+| `img/thangka/<key>.jpg`, `<key>-h.jpg` | Deity images: full (trimmed, ≤ 1100 px) shown in the player's 佛像 view, and 160 px head crop for the round practice icon. A practice picks one with `img` in `practices.json`. Precached. |
+| `img/thangka.json` | Title, credit and source URL per image (shown when the image is enlarged). Generated. |
+| `tools/fetch_thangka.py`, `tools/build_thangka.py` | Download the source scans (run on a home connection: Wikimedia rate-limits and the NPM IIIF server refuses cloud hosts), then trim, tone and crop them using `tools/thangka_sources.json` and `tools/thangka_heads.json`. |
 | `icons/`, `manifest.webmanifest` | Install icons and web app manifest. |
 
 ## Practice manifests
