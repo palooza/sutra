@@ -16,6 +16,7 @@ def parse(path):
                 n = 1
                 mm = re.search(r'\s*[×x]\s*(\d+)\s*$', label)
                 if mm: n = int(mm.group(1)); label = label[:mm.start()].strip()
+                elif k == 'chant': n = 3  # Hoshun: a mantra with no explicit × N is recited 3 times
                 cur = {'kind': k, 'label': label or ('提示' if k == 'note' else ''), 'text': '', 'count': n}
                 secs.append(cur)
             else: cur = None
