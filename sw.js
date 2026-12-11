@@ -19,9 +19,21 @@ self.addEventListener('install', e => {
     self.skipWaiting();
   })());
 });
+// HD recordings (manifest "hd") are not precached: they download when a person turns HD on, into their own
+// cache so they survive updates. Their names carry a content hash; ones no current manifest names are dropped.
+const HD = 'hd', isHd = u => /\/data\/[^/]+\/[^/]+\.m4a$/.test(new URL(u).pathname);
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== VERSION && k !== 'prefs') await caches.delete(k);
+    for (const k of await caches.keys()) if (k !== VERSION && k !== 'prefs' && k !== HD) await caches.delete(k);
+    try {
+      const c = await caches.open(VERSION), keep = new Set();
+      for (const p of await (await c.match('practices.json')).json()) {
+        const m = p.files.includes('manifest.json') && await c.match(`data/${p.id}/manifest.json`);
+        if (m) for (const f of Object.values((await m.json()).hd || {})) keep.add(new URL(`data/${p.id}/${f}`, self.registration.scope).href);
+      }
+      const h = await caches.open(HD);
+      for (const r of await h.keys()) if (!keep.has(r.url)) await h.delete(r);
+    } catch (err) {}
     await self.clients.claim();
   })());
 });
@@ -33,7 +45,7 @@ self.addEventListener('fetch', e => {
     if (hit) return hit;
     const res = await fetch(e.request);
     if (res.ok && new URL(e.request.url).origin === location.origin) {
-      const c = await caches.open(VERSION); c.put(e.request, res.clone());
+      const c = await caches.open(isHd(e.request.url) ? HD : VERSION); c.put(e.request, res.clone());
     }
     return res;
   })());

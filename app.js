@@ -30,6 +30,7 @@ function normG(s) {
   if (s.counts && typeof s.counts === 'object') for (const [p, c] of Object.entries(s.counts)) if (c && typeof c === 'object') counts[p] = { ...c };
   return { v: SV, script: s.script === 's' ? 's' : 't', caps: s.caps !== false, view: s.view === 'img' ? 'img' : 'cap', wview: ['cap', 'img'].includes(s.wview) ? s.wview : 'both', awake: s.awake !== false, rspeed: Math.max(60, Math.min(360, +s.rspeed || 150)), rmode: s.rmode === 'plain' ? 'plain' : 'guide', upd: typeof s.upd === 'boolean' ? s.upd : null, tab: TABS.includes(s.tab) ? s.tab : '',
     favs: Array.isArray(s.favs) ? [...new Set(s.favs.filter(x => typeof x === 'string'))] : [], counts,
+    hd: Array.isArray(s.hd) ? [...new Set(s.hd.filter(x => typeof x === 'string'))] : [], // practice or 'seq:<id>' ids that play the HD recordings
     seqs: Array.isArray(s.seqs) ? s.seqs.filter(q => q && typeof q.id === 'string' && /^u/.test(q.id)).map(q => ({ id: q.id, title: String(q.title || '我的儀軌'),
       items: Array.isArray(q.items) ? q.items.filter(it => it && typeof it.p === 'string').map(it => ({ k: String(it.k || newKey()), p: it.p })) : [] })) : [] };
 }
@@ -51,7 +52,7 @@ async function importG(file) {
   const n = normG(s.v ? s : { ...s, v: 2 });
   const ids = new Set(G.seqs.map(q => q.id));
   for (const q of n.seqs) if (!ids.has(q.id)) G.seqs.push(q); else Object.assign(G.seqs.find(x => x.id === q.id), q);
-  G.favs = [...new Set([...n.favs, ...G.favs])];
+  G.favs = [...new Set([...n.favs, ...G.favs])]; G.hd = [...new Set([...n.hd, ...G.hd])];
   for (const [p, c] of Object.entries(n.counts)) G.counts[p] = { ...(G.counts[p] || {}), ...c };
   for (const k of ['script', 'caps', 'view', 'awake', 'rspeed', 'rmode']) G[k] = n[k];
   saveG(); $('bakmsg').textContent = `已還原：常用 ${n.favs.length} 項、我的儀軌 ${n.seqs.length} 個。`; setTimeout(() => location.reload(), 900);
@@ -541,7 +542,7 @@ function render() { // -> media for the current counts, or null when the plan is
   const p = (async () => {
     const lay = layout(buildRuns(0), 0.05), total = lay.end + 0.3;
     if (!lay.list.length || total > MAXMEDIA) return null;
-    const rate = total > 2400 ? 16000 : total > 900 ? 22050 : 32000, OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const rate = total > 2400 ? 16000 : total > 900 ? (M.hd ? 32000 : 22050) : (M.hd ? 44100 : 32000), OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     const oc = new OAC(1, Math.ceil(total * rate), rate);
     place(oc, lay);
     const out = await oc.startRendering();
@@ -745,6 +746,7 @@ function ui() {
   outline(); $('cap').classList.toggle('off', !G.caps);
   for (const b of $('capmode').children) b.setAttribute('aria-pressed', String((b.dataset.v === 'on') === G.caps));
   $('awake').setAttribute('aria-pressed', String(G.awake)); $('awake').hidden = !('wakeLock' in navigator);
+  $('hd').hidden = !!self.BUNDLED || !(M && M.hasHd); $('hd').setAttribute('aria-pressed', String(!!(M && M.hd))); $('hd').dataset.tip = M && M.hd ? '高清音質' : '標準音質';
   const f = isFav(PID); $('pstar').textContent = f ? '★' : '☆'; $('pstar').setAttribute('aria-pressed', String(f));
   $('pstar').setAttribute('aria-label', f ? '從常用移除' : '加入常用'); $('pstar').dataset.tip = f ? '已在常用' : '加入常用';
   saveG();
@@ -756,9 +758,10 @@ async function fetchBuf(url, tag = '') {
   for (;;) { const { done, value } = await rd.read(); if (done) break; parts.push(value); got += value.length; $('go').textContent = (total ? `載入中 ${Math.round(got / total * 100)}%` : `載入中 ${(got / 1e6).toFixed(1)} MB`) + (tag ? `・${tag}` : '') }
   return new Blob(parts).arrayBuffer();
 }
-async function practiceManifest(id, k) { // k: ritual item key (prefixes ids so two items never clash)
+async function practiceManifest(id, k, hd) { // k: ritual item key (prefixes ids so two items never clash); hd: use the HD recordings
   const m = await (await fetch(`data/${id}/manifest.json`)).json(), files = {};
-  for (const [fk, f] of Object.entries(m.files)) files[(k ? k + ':' : '') + fk] = `data/${id}/${f}`;
+  m.hasHd = !!m.hd;
+  for (const [fk, f] of Object.entries(m.files)) files[(k ? k + ':' : '') + fk] = `data/${id}/${hd && m.hd && m.hd[fk] || f}`;
   m.sections = readBlocks(m.sections, id);
   m.sections = m.sections.map(s => k ? { ...s, id: k + '/' + s.id, file: s.file && k + ':' + s.file, group: m.title, gi: k, pid: s.pid || id } : { ...s, pid: s.pid || id });
   m.files = files; return m;
@@ -775,17 +778,17 @@ function readBlocks(secs, id) {
   });
   return out;
 }
-async function seqManifest(id) {
+async function seqManifest(id, hd) {
   const q = seqById(id); if (!q) throw new Error('找不到這個儀軌');
-  const sections = [], files = {};
+  const sections = [], files = {}; let hasHd = false;
   for (const it of q.items) {
     if (it.t) { sections.push({ id: it.k, kind: 'text', label: it.t, gi: it.k }); continue }
     const lp = LIST.find(p => p.id === it.p); if (!lp) continue;
     if (lp.kind === 'text') { sections.push({ id: it.k, kind: 'read', label: lp.title, pid: lp.id, gi: it.k }); continue }
-    const m = await practiceManifest(it.p, it.k);
+    const m = await practiceManifest(it.p, it.k, hd); hasHd = hasHd || m.hasHd;
     Object.assign(files, m.files); sections.push(...m.sections);
   }
-  return { id: 'seq:' + id, title: q.title, subtitle: q.subtitle || seqInfo(q), files, sections, seq: q };
+  return { id: 'seq:' + id, title: q.title, subtitle: q.subtitle || seqInfo(q), files, sections, seq: q, hasHd };
 }
 async function getCtx(rate) { // long rituals decode at a lower rate to keep memory modest on phones
   if (ctx && (ctx.sampleRate === rate || !rate)) return ctx;
@@ -819,7 +822,8 @@ async function player(id) {
   PID = id; if (media) { URL.revokeObjectURL(media.url); media = null } AUD.removeAttribute('src'); AUD.load(); mode = 'media';
   const isSeq = id.startsWith('seq:');
   if (isSeq) await loadList(); else loadList().catch(() => {});
-  M = isSeq ? await seqManifest(id.slice(4)) : await practiceManifest(id);
+  const hd = useHd(id);
+  M = isSeq ? await seqManifest(id.slice(4), hd) : await practiceManifest(id, '', hd); M.hd = hd;
   M.order = M.sections.map((s, i) => i).filter(i => playable(i));
   pruneToManifest();
   $('ptitle').textContent = M.title; $('psub').textContent = M.subtitle || ''; document.title = M.title;
@@ -828,10 +832,12 @@ async function player(id) {
   ui(); idleView();
   showNotes($('pnotes'), isSeq ? M.seq.items.filter(it => it.p).map(it => it.p) : [id]);
   const total = M.sections.reduce((t, s) => t + (s.kind === 'text' || s.kind === 'read' ? 0 : s.end - s.start), 0);
-  await getCtx(total > 2400 ? 16000 : total > 900 ? 24000 : 0);
+  await getCtx(total > 2400 ? 16000 : total > 900 ? (hd ? 32000 : 24000) : 0);
   const paths = [...new Set(Object.values(M.files))], dec = {};
   for (const [n, path] of paths.entries()) {
-    const ab = await fetchBuf(path, paths.length > 1 ? `${n + 1}/${paths.length}` : '');
+    let ab;
+    try { ab = await fetchBuf(path, paths.length > 1 ? `${n + 1}/${paths.length}` : '') }
+    catch (e) { if (!hd || PID !== id) throw e; setHd(id, false); return player(id).then(() => { $('hd').dataset.tip = '無法下載高清音質'; tipFlash($('hd')) }) } // offline: back to the standard recordings
     if (PID !== id) return;
     dec[path] = await new Promise((ok, no) => ctx.decodeAudioData(ab, ok, no));
   }
@@ -1101,6 +1107,10 @@ $('zoom').onclick = e => { if (!e.target.closest('a')) $('zoom').hidden = true }
 addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('zoom').hidden) $('zoom').hidden = true; else setFull(false) });
 $('capmode').onclick = e => { const v = e.target.dataset.v; if (v) { G.caps = v === 'on'; ui() } };
 $('awake').onclick = () => { G.awake = !G.awake; ui(); wake(G.awake); tipFlash($('awake')) };
+// HD: per practice or ritual. The HD files download only when it is turned on (the service worker keeps them for offline use).
+const useHd = id => !self.BUNDLED && G.hd.includes(id);
+function setHd(id, on) { G.hd = G.hd.filter(x => x !== id); if (on) G.hd.push(id); saveG() }
+$('hd').onclick = () => { if (!M) return; setHd(PID, !M.hd); player(PID).then(() => tipFlash($('hd'))) };
 $('rcopen').onclick = () => { if (cue) openRead(cue.si) };
 $('rcskip').onclick = () => { $('readcue').hidden = true; if (cue) resumeAfter(cue.si) };
 function resumeAfter(si) { if (fwd(si + 1) < 0) finish(); else playFrom(si + 1) }
