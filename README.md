@@ -45,6 +45,7 @@ iOS 16.4 以後也可以用 Chrome：點網址列右邊的分享按鈕 ⬆ →�
 - 在「練習」分頁點一個練習即可打開，按 **▶ 開始** 播放。
 - 段落清單中**點任一段**，就從那一段開始播放。下方的按鈕可上一段、暫停、下一段、停止。
 - 字幕會**逐字上色**跟著念；也可改成「只顯示文字」。
+- 點 **佛像** 可把字幕換成本尊的唐卡畫像，點畫像可放大並看出處；點 **字幕** 換回來。儀軌播放時，畫像會跟著目前的練習換。
 - **持咒遍數**：每段咒語旁邊可以改遍數（例如 21 遍改成 108 遍）。錄音會依序重複；錄音中最後一遍帶有結尾的唱誦，永遠放在最後一遍。改過的遍數會自動記住。
 - 點練習旁的 ☆ 可加入 **常用**。在「常用」分頁按住 ≡ 拖動可排列順序。
 
@@ -85,3 +86,27 @@ iOS 16.4 以後也可以用 Chrome：點網址列右邊的分享按鈕 ⬆ →�
 **在中國可以用嗎？** 可以。第一次需要能打開網址並下載完錄音（可能較慢，請耐心等候），之後即可離線使用。
 
 **可以分享給別人嗎？** 把網址 <https://palooza.github.io/sutra/> 傳給對方，請對方依上面的步驟安裝即可。
+
+---
+
+## 圖片出處
+
+練習的頭像和佛像都是公有領域或開放授權的館藏圖，經裁切與調色：
+
+- 清 姚文瀚畫釋迦牟尼佛：清 姚文瀚畫釋迦牟尼佛 國立故宮博物院，臺北，CC BY 4.0 @ www.npm.gov.tw（<https://digitalarchive.npm.gov.tw/Collection/Detail/6500?dep=P>）
+- 大白傘蓋佛母（Brooklyn Museum）：Brooklyn Museum，無已知著作權限制（<https://commons.wikimedia.org/wiki/File:Brooklyn_Museum_-_Ushnisha-Sitata-Patra.jpg>）
+- 摩利支天（Choying Dorje 繪）：公有領域（<https://commons.wikimedia.org/wiki/File:Marici_by_Choying_Dorje.jpg>）
+- 清代《四海龍王》：公有領域（<https://commons.wikimedia.org/wiki/File:%E5%9B%9B%E6%B5%B7%E9%BE%8D%E7%8E%8B.jpg>）
+- 西藏十八世紀 蓮花生大士集會樹唐卡：蓮花生大士集會樹唐卡 國立故宮博物院，臺北，CC BY 4.0 @ www.npm.gov.tw（<https://digitalarchive.npm.gov.tw/Collection/Detail/32700?dep=P>）
+- 綠度母與二十一度母（Art Institute of Chicago 1986.1314）：Art Institute of Chicago，公有領域（<https://commons.wikimedia.org/wiki/File:Anonymous_-_Painted_Banner_%28Thangka%29_of_Green_Tara_Surrounded_by_Twenty_Manifestations_-_1986.1314_-_Art_Institute_of_Chicago.jpg>）
+- 清 番畫無量壽佛：番畫無量壽佛 國立故宮博物院，臺北，CC BY 4.0 @ www.npm.gov.tw（<https://digitalarchive.npm.gov.tw/Collection/Detail/6609?dep=P>）
+- 藥師佛（Art Institute of Chicago 1996.29）：Art Institute of Chicago，公有領域（<https://commons.wikimedia.org/wiki/File:Anonymous_-_Painted_Banner_%28Thangka%29_with_the_Medicine_Buddha_%28Bhaishajyaguru%29_-_1996.29_-_Art_Institute_of_Chicago.jpg>）
+- 清 丁觀鵬畫蓮座文殊像：清 丁觀鵬畫蓮座文殊像 國立故宮博物院，臺北，CC BY 4.0 @ www.npm.gov.tw（<https://digitalarchive.npm.gov.tw/Collection/Detail/6424?dep=P>）
+- 四臂觀音（Wellcome Collection L0015306）：Wellcome Collection，CC BY 4.0（<https://commons.wikimedia.org/wiki/File:Avalokitesvar%2C_the_bodhisattva_of_compassion_Wellcome_L0015306.jpg>）
+- 大理國 張勝溫畫梵像 第106開 地藏菩薩（原畫藏國立故宮博物院）：公有領域（<https://commons.wikimedia.org/wiki/File:%E5%A4%A7%E7%90%86%E5%9C%8B%E6%8F%8F%E5%B7%A5%E5%BC%B5%E5%8B%9D%E6%BA%AB%E7%95%AB%E6%A2%B5%E5%83%8F-%E7%AC%AC106%E9%96%8B-%E5%9C%B0%E8%97%8F%E8%8F%A9%E8%90%A8.png>）
+- 大日如來（Rubin Museum of Art）：公有領域（<https://commons.wikimedia.org/wiki/File:Buddha_Vairocana_-_Google_Art_Project.jpg>）
+- 毗盧遮那佛，西藏中部 12 世紀（Cleveland Museum of Art 1989.104）：Cleveland Museum of Art，CC0（<https://commons.wikimedia.org/wiki/File:Central_Tibet%2C_last_half_12th_Century_-_Tantric_Buddha_Vairochana_-_1989.104_-_Cleveland_Museum_of_Art.tif>）
+- 金剛薩埵唐卡：公有領域（<https://commons.wikimedia.org/wiki/File:Vajrasattva_Thangka.png>）
+- 蓮花生大士（Art Institute of Chicago 1970.486）：Art Institute of Chicago，公有領域（<https://commons.wikimedia.org/wiki/File:Anonymous_-_Painted_Banner_%28Thangka%29_of_Sage_Guru_Padmasambhava_Seated_Holding_a_Thunderbolt_%28Vajra%29_and_Skull_Cup_%28Kapala%29_-_1970.486_-_Art_Institute_of_Chicago.jpg>）
+- 三十五佛：公有領域（<https://commons.wikimedia.org/wiki/File:35buddhas.jpg>）
+- 般若佛母：公有領域（<https://commons.wikimedia.org/wiki/File:Prajnaparamita.jpg>）

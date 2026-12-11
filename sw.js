@@ -1,6 +1,6 @@
 // Offline cache: app shell + every practice's data. Bump VERSION when files change.
-const VERSION = 'v15';
-const SHELL = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'practices.json', 'rituals.json', 'notes.json', 't2s.js', 'lib/tibetan-date.js', 'lib/tib-days.js',
+const VERSION = 'v16';
+const SHELL = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'practices.json', 'rituals.json', 'notes.json', 'img/thangka.json', 't2s.js', 'lib/tibetan-date.js', 'lib/tib-days.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
@@ -9,6 +9,8 @@ self.addEventListener('install', e => {
     await c.addAll(SHELL.map(fresh));
     const list = await (await fetch(fresh('practices.json'))).json();
     for (const p of list) await c.addAll(p.files.map(f => fresh(`data/${p.id}/${f}`)));
+    const art = await (await fetch(fresh('img/thangka.json'))).json();
+    await c.addAll(Object.keys(art).flatMap(k => [`img/thangka/${k}-h.jpg`, `img/thangka/${k}.jpg`]).map(fresh));
     self.skipWaiting();
   })());
 });
