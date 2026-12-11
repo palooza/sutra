@@ -404,12 +404,15 @@ const imgOf = pid => (LIST.find(p => p.id === pid) || {}).img || '';
 function setArt(pid) {
   const k = imgOf(pid), show = G.view === 'img' && !!k;
   $('art').hidden = !show; $('cap').parentNode.hidden = show; $('capmode').hidden = show;
-  if (k && $('art').dataset.k !== k) { $('art').dataset.k = k; $('artimg').src = `img/thangka/${k}.jpg` }
+  if (k && $('art').dataset.k !== k) {
+    $('art').dataset.k = k; $('artimg').src = `img/thangka/${k}.jpg`; $('artname').textContent = '';
+    loadArt().then(A => { if ($('art').dataset.k === k) { const n = (A[k] || {}).name || ''; $('artname').textContent = n; $('artimg').alt = n } });
+  }
 }
 async function zoom(k) {
   if (!k) return;
   const A = await loadArt(), a = A[k] || {};
-  $('zimg').src = `img/thangka/${k}.jpg`; $('zcap').textContent = a.title || ''; $('zcred').textContent = a.credit || '';
+  $('zimg').src = `img/thangka/${k}.jpg`; $('zcap').textContent = a.name || a.title || ''; $('ztitle').textContent = a.title || ''; $('ztitle').hidden = !a.name || !a.title || (a.credit || '').includes(a.title); $('zcred').textContent = a.credit || '';
   $('zlink').href = a.url || '#'; $('zlink').hidden = !a.url; $('zoom').hidden = false;
 }
 function paint(sec, T, tb, end, key) {
@@ -1019,7 +1022,7 @@ async function reader(id) {
   $('rret').hidden = !R.ret; if (R.ret) $('rretb').textContent = `完成，回到「${R.ret.title}」›`;
   $('rtitle').textContent = R.M.title || p.title; $('rsub').textContent = R.M.subtitle || ''; document.title = R.M.title || p.title;
   showNotes($('rnotes'), [id]);
-  { const k = imgOf(id); $('rart').hidden = !k; if (k) $('rart').innerHTML = `<img src="img/thangka/${k}-h.jpg" alt="">` }
+  { const k = imgOf(id); $('rart').hidden = !k; if (k) { $('rart').innerHTML = `<img src="img/thangka/${k}-h.jpg" alt="">`; loadArt().then(A => { const n = (A[k] || {}).name; if (n && R.id === id) { $('rart').dataset.tip = n; $('rart').setAttribute('aria-label', n) } }) } }
   rstarUI(); rrender(); rmodeUI(); if (G.rmode === 'guide') rmark(); rbtns();
 }
 function route() {

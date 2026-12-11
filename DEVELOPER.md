@@ -1,6 +1,6 @@
 # Developer notes
 
-Static, offline-capable PWA. No build step, no framework, no external fonts or CDNs (system fonts only, so it loads in China). Served by GitHub Pages from the `main` branch root: <https://palooza.github.io/sutra/>. The user-facing guide is [README.md](README.md).
+Static, offline-capable PWA. No build step, no framework, no external fonts or CDNs (system fonts only). Served by GitHub Pages from the `main` branch root: <https://palooza.github.io/sutra/>. The user-facing guide is [README.md](README.md).
 
 ## Run locally
 
