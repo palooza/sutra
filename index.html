@@ -267,6 +267,7 @@ li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
 .readcue{margin:10px 0;padding:12px 16px;border:1px dashed #4b66b8;border-radius:14px;background:#2f4fa022}.readcue p{margin:0 0 8px;color:#d5ddf5}.readcue .play{margin:0;justify-content:flex-start}
 [hidden]{display:none!important}
 #about p{line-height:1.8}#about .guide{padding-left:1.2em;line-height:1.8}#about .guide li{display:list-item;margin-bottom:6px;border:0;padding:0;background:none}#about .guide li b{display:inline;margin:0;padding:0;font-size:inherit;color:var(--gold2)}#about h2{margin-top:26px}
+.chk{display:inline-flex;align-items:center;gap:6px;margin-right:6px;cursor:pointer}.chk input{width:18px;height:18px;accent-color:var(--gold)}
 .bak{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:18px 0 4px}.bak button{min-height:36px;padding:0 12px;font-size:14px;color:var(--dim)}
 .notes{margin:22px 0 18px;border:1px solid var(--line);border-radius:14px;background:#ffffff08}
 .notes>summary{cursor:pointer;list-style:none;padding:14px 16px;font:700 18px/1.4 var(--serif);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
@@ -363,9 +364,13 @@ li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
       <li><b>閱讀</b>：「引導閱讀」依你設定的速度逐字上色、自動捲動；遇到觀想或提示會停下。持咒 7 遍以上會出現計數器，點螢幕任意處計數一遍。也可以改成「自行閱讀」。</li>
       <li><b>藏曆</b>：顯示今天的藏曆日期、龍王日和節日，點日期看詳細。</li>
       <li><b>播放</b>：鎖定螢幕後仍會繼續播放，可在鎖定畫面暫停或切換段落。電腦上可用鍵盤：空白鍵暫停／繼續，← → 上一段／下一段。</li>
-      <li><b>離線與更新</b>：右上角雲朵表示是否已全部下載；有新版本時會出現 ↻，點一下更新。更新不會清除你的設定。</li>
+      <li><b>離線與更新</b>：右上角雲朵表示是否已全部下載；有新版本時會出現 ↻，點一下更新。更新不會清除你的設定。關掉下方的「自動檢查更新」就會停在目前的版本，需要時再按「立即檢查」。</li>
       <li><b>iPhone</b>：請一律從主畫面的圖示打開。Safari 分頁和主畫面 App 的設定是分開存放的；刪掉主畫面圖示再加回來，設定也會重新開始。</li>
     </ul>
+    <div id="updsec">
+    <h2>更新</h2>
+    <p class="bak"><label class="chk"><input type="checkbox" id="autoupd"> 自動檢查更新</label><button id="updnow">立即檢查</button><span class="tiny" id="updmsg"></span></p>
+    </div>
     <h2>進階：備份與還原</h2>
     <p>「備份設定」會把常用、我的儀軌、遍數和偏好存成一個小檔案（手機上會打開分享選單，可以存到「檔案」或傳給自己）。「還原備份」讀回這個檔案，並<b>合併</b>到目前的設定：不會刪掉手機上已有的內容。換手機、或從 Safari 搬到主畫面 App 時可以用。檔案只在你手上，不經過任何伺服器。</p>
     <p class="bak"><button id="bakout">備份設定</button><button id="bakin">還原備份</button><input type="file" id="bakfile" accept="application/json,.json" hidden><span class="tiny" id="bakmsg"></span></p>
