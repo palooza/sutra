@@ -35,13 +35,29 @@ function normG(s) {
 }
 function newKey() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }
 function saveG() { try { localStorage.setItem(SKEY, JSON.stringify(G)) } catch (e) {} }
-function pruneToList() { // drop favourites / counts / ritual items of practices that no longer exist
-  const pids = new Set(LIST.map(p => p.id));
-  for (const q of G.seqs) q.items = q.items.filter(it => pids.has(it.p));
-  const ids = new Set([...pids, ...RIT.map(r => 'seq:' + r.id), ...G.seqs.map(q => 'seq:' + q.id)]);
-  G.favs = G.favs.filter(i => ids.has(i));
-  for (const k of Object.keys(G.counts)) if (!ids.has(k)) delete G.counts[k];
-  saveG();
+// ask the browser not to evict our storage (Safari/Chrome may clear site data under pressure)
+try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {}) } catch (e) {}
+// backup: one small JSON file with favourites, my rituals, counts and preferences
+async function exportG() {
+  const d = new Date(), name = `lan-sutra-backup-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.json`;
+  const blob = new Blob([JSON.stringify({ app: 'lan-sutra', ...G }, null, 1)], { type: 'application/json' });
+  try { const f = new File([blob], name, { type: 'application/json' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return } } catch (e) { if (e && e.name === 'AbortError') return }
+  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
+}
+async function importG(file) {
+  let s; try { s = JSON.parse(await file.text()) } catch (e) { $('bakmsg').textContent = '無法讀取這個檔案。'; return }
+  if (!s || typeof s !== 'object' || !('favs' in s || 'seqs' in s || 'counts' in s)) { $('bakmsg').textContent = '這不是本 App 的備份檔。'; return }
+  const n = normG(s.v ? s : { ...s, v: 2 });
+  const ids = new Set(G.seqs.map(q => q.id));
+  for (const q of n.seqs) if (!ids.has(q.id)) G.seqs.push(q); else Object.assign(G.seqs.find(x => x.id === q.id), q);
+  G.favs = [...new Set([...n.favs, ...G.favs])];
+  for (const [p, c] of Object.entries(n.counts)) G.counts[p] = { ...(G.counts[p] || {}), ...c };
+  for (const k of ['script', 'caps', 'view', 'awake', 'rspeed', 'rmode']) G[k] = n[k];
+  saveG(); $('bakmsg').textContent = `已還原：常用 ${n.favs.length} 項、我的儀軌 ${n.seqs.length} 個。`; setTimeout(() => location.reload(), 900);
+}
+function pruneToList() {
+  // Never delete the person's data here: an id we don't know (a failed fetch, a practice that
+  // is renamed or comes back later) is only hidden. Favourites and ritual items are filtered when shown.
 }
 function pruneToManifest() { // drop counts for sections that are gone, bad values, or values equal to the recording
   const c = G.counts[PID]; if (!c) return;
@@ -201,7 +217,10 @@ function sortable(list, commit) {
     h.focus(); commit();
   });
 }
-sortable($('favs'), () => { G.favs = [...$('favs').children].map(li => li.dataset.id); saveG() });
+$('bakout').onclick = () => exportG();
+$('bakin').onclick = () => $('bakfile').click();
+$('bakfile').onchange = () => { const f = $('bakfile').files[0]; if (f) importG(f); $('bakfile').value = '' };
+sortable($('favs'), () => { const shown = [...$('favs').children].map(li => li.dataset.id); G.favs = [...shown, ...G.favs.filter(f => !shown.includes(f))]; saveG() });
 sortable($('eitems'), () => { const q = editing(); if (!q) return; const by = Object.fromEntries(q.items.map(it => [it.k, it])); q.items = [...$('eitems').children].map(li => by[li.dataset.k]); saveG() });
 
 // ---------- 藏曆: 施放龍王食子 dates ----------
