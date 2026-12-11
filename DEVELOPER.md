@@ -1,0 +1,90 @@
+# Developer notes
+
+Static, offline-capable PWA. No build step, no framework, no external fonts or CDNs (system fonts only, so it loads in China). Served by GitHub Pages from the `main` branch root: <https://palooza.github.io/sutra/>. The user-facing guide is [README.md](README.md).
+
+## Run locally
+
+```sh
+python3 -m http.server 8000   # in the repo root, then open http://localhost:8000
+```
+
+Phones need HTTPS (GitHub Pages) to install the app and use it offline. Add `?debug` to the URL to expose `window.__paw` (state, settings, audio element) for Playwright tests.
+
+## Layout
+
+| Path | What it is |
+| --- | --- |
+| `index.html` | Markup and CSS for every screen (home tabs 常用 / 練習 / 儀軌 / 藏曆, player, reader, ritual editor). |
+| `app.js` | All app logic: library, player, reader, ritual playlists, Tibetan calendar UI, settings, service-worker status. |
+| `sw.js` | Service worker. Precaches the shell and every practice listed in `practices.json`. |
+| `practices.json` | List of practices: `{id, title, subtitle, kind?, files[]}`. `kind: "text"` marks a reading-only practice. `files` are fetched from `data/<id>/` and precached. |
+| `rituals.json` | Built-in 儀軌 playlists: `{id, title, subtitle, items[]}`; an item is `{k, p}` (practice id) or `{k, t}` (text-only step, skipped in playback). `k` is a unique key within the ritual. |
+| `data/<id>/manifest.json` | One practice: sections, timings, captions (see below). |
+| `data/<id>/*.mp3` | 64 kb/s mono audio. One continuous file per recording; sections are time offsets, never cut clips. |
+| `t2s.js` | Generated Traditional → Simplified character map for the 繁／简 toggle. |
+| `lib/tibetan-date.js` | Vendored Tibetan calendar calculator (Phugpa). |
+| `lib/tib-days.js` | Special days: 修持日, 薈供日, festivals, 龍王食子 宜／不宜 tables. |
+| `tools/build_t2s.py` | Rebuilds `t2s.js`. |
+| `tools/build_reading.py` | Builds text-only practices from the `texts/` folder. |
+| `icons/`, `manifest.webmanifest` | Install icons and web app manifest. |
+
+## Practice manifests
+
+Audio practice (`data/<id>/manifest.json`):
+
+```jsonc
+{
+  "id": "molizhi", "title": "摩利支天法", "subtitle": "…",
+  "files": { "a": "audio.mp3" },          // file key -> file name; a section's "file" picks one (default first)
+  "dur": 233.0,
+  "sections": [
+    { "id": "qq", "kind": "prayer", "label": "祈請文 × 3", "text": "…",
+      "start": 0.0, "end": 21.69, "timing": [0.35, 0.36, …] },     // one onset per caption character
+    { "id": "xin", "kind": "chant", "label": "摩利支天心咒", "text": "嗡阿題第亞 麻利紀梭哈",
+      "start": 154.66, "end": 222.01,
+      "cuts": [154.66, 157.67, …],          // start of each recorded repetition
+      "timing": [[…], […], …],             // per repetition, one onset per character
+      "count": 21 }                          // optional default count when it differs from cuts.length
+  ]
+}
+```
+
+Chant playback rule: the last recorded repetition usually ends with a long closing song, so it is always played as the final repetition. For a count of N, the player loops repetitions 1 … K-1 in order for N-1 times, then plays repetition K. Latin syllables such as `ra` are a single caption token.
+
+Text-only practice (`kind: "text"`): sections are `{id, kind: prayer|chant|note, label, text, count}` with no timings. Generate them with `tools/build_reading.py` from `texts/rituals/*.txt` blocks headed `# prayer: label × N`, `# chant: label × N`, `# note: label`. A chant without `× N` defaults to 3.
+
+## User settings
+
+One `localStorage` record, `paw:settings` (`v: 2`): script (繁/简), caption mode, current tab, favourites and order, per-practice counts (`counts[practice][section]`, stored only when different from the default), user rituals (`seqs[]`, ids start with `u`; counts under `counts['seq:<id>']`), reading mode and speed, keep-screen-on. Unknown practice ids are pruned on load. Changing a practice's id or section ids resets users' saved counts for it.
+
+## Playback
+
+- Foreground playback uses Web Audio scheduling with short crossfades at chant loop points.
+- For lock-screen playback, the whole plan is rendered with `OfflineAudioContext` (32 kHz, or 22.05 kHz past 15 min) into a WAV blob played by one `<audio>` element, with Media Session metadata and prev/next/seek handlers. Plans longer than 45 min fall back to live Web Audio.
+- A Screen Wake Lock is held while playing (toggle ☀ 螢幕常亮, on by default).
+
+## Releasing a change
+
+1. Edit files. If you add a practice, add it to `practices.json` (and to `rituals.json` if it belongs in a built-in ritual).
+2. If any Chinese text changed (UI, practices, manifests, `lib/tib-days.js`), rebuild the Simplified map:
+   ```sh
+   pip install opencc-python-reimplemented
+   python3 tools/build_t2s.py
+   ```
+3. **Bump `VERSION` in `sw.js`** (e.g. `v13` → `v14`) on every change to any file. Phones only pick up new files when the service worker changes; they then show the ↻ update icon.
+4. Test locally, then push to `main`. GitHub Pages redeploys within a minute or two.
+
+More than one person (and agent) pushes to `main`: fetch and rebase before pushing. `sw.js` `VERSION` is the usual conflict; take the higher number and bump once more.
+
+## Audio pipeline (outside this repo)
+
+Source recordings are GarageBand exports (Share → Export Song to Disk, WAVE). Short practices arrive pre-split as `<name>_prayer.wav` and `<name>_chanting_<count>.wav`; whole rituals arrive as one WAV. The working folder with sources and scripts lives on the maintainer's Mac (`~/mantra_paw`: `audio/`, `texts/`, `prototype/pipeline/`).
+
+Per recording:
+
+1. Convert to mono and encode as 64 kb/s MP3 (`ffmpeg -ac 1 -b:a 64k`).
+2. Transcribe prayers with faster-whisper large-v3 (no initial prompt), then match to the reference text by pinyin to place each character. Whisper hallucinates on mantras, so mantra captions come from the known text plus onset detection.
+3. Find chant repetitions by MFCC/chroma autocorrelation and template matching (`pipeline/common.py`, `make_<id>.py`); re-cut long chant blocks with DTW against a median repetition (`pipeline/realign.py`). If a melody alternates over two repetitions, the period finder can lock onto two reps: check the autocorrelation at half the period.
+4. Write `data/<id>/manifest.json`, add the practice to `practices.json`, run `tools/build_t2s.py`, bump `sw.js`.
+
+Texts use Traditional Chinese. Rare mantra characters are replaced with common characters or short Latin syllables (e.g. 唵 → 嗡, svaha → 梭哈, RA → ra).
