@@ -374,8 +374,8 @@ function outline() {
     n++;
     h += `<li data-i="${i}"${s.group ? ' class="in"' : ''}>
     <button class="row" data-s="${i}" aria-label="從「${esc(s.label)}」開始播放"><span class="no">${n}</span>
-    <span class="nm">${esc(s.label)}<small>${s.kind === 'chant' ? `錄音 ${s.count} 遍・本次 ${countOf(s)} 遍` : fmt(s.end - s.start)}</small></span><span class="pl">▶</span></button>
-    ${s.kind === 'chant' ? `<span class="ctl"><span class="presets">${[...new Set([s.count, 7, 21, 108])].map(n => `<button data-p="${n}" data-c="${s.id}" aria-pressed="${countOf(s) === n}"${n === s.count ? ' title="錄音原本的遍數"' : ''}>${n === s.count ? '原 ' + n : n}</button>`).join('')}</span><input type="number" inputmode="numeric" min="1" max="1080" value="${countOf(s)}" data-c="${s.id}" aria-label="${esc(s.label)}次數"> 遍</span>` : ''}</li>`;
+    <span class="nm">${esc(s.label)}<small>${s.kind === 'chant' ? `錄音 ${s.cuts.length} 遍・本次 ${countOf(s)} 遍` : fmt(s.end - s.start)}</small></span><span class="pl">▶</span></button>
+    ${s.kind === 'chant' ? `<span class="ctl"><span class="presets">${[...new Set(s.count === s.cuts.length ? [s.count, 7, 21, 108] : [s.count, s.cuts.length, 7, 21, 108])].map(n => `<button data-p="${n}" data-c="${s.id}" aria-pressed="${countOf(s) === n}"${n === s.count ? ' title="預設遍數"' : ''}>${n === s.count && s.count === s.cuts.length ? '原 ' + n : n}</button>`).join('')}</span><input type="number" inputmode="numeric" min="1" max="1080" value="${countOf(s)}" data-c="${s.id}" aria-label="${esc(s.label)}次數"> 遍</span>` : ''}</li>`;
   });
   $('outline').innerHTML = h || '<li class="txt"><span class="nm">還沒有內容。點上方「編輯」加入練習。</span></li>';
 }
@@ -410,7 +410,7 @@ function buildRuns(start) {
 // file and played by an <audio> element, so it keeps playing with the screen locked and shows
 // lock-screen controls. Very long plans (> 45 min) fall back to live Web Audio scheduling.
 const AUD = new Audio(); AUD.preload = 'auto'; AUD.setAttribute('playsinline', '');
-const MAXMEDIA = 45 * 60;
+const MAXMEDIA = 70 * 60;
 let mode = 'media', media = null, renderJob = null, wl = null, lastMeta = '';
 const planKey = () => PID + '|' + JSON.stringify(G.counts[PID] || {});
 const now = () => mode === 'media' ? AUD.currentTime : ctx.currentTime;
@@ -450,7 +450,7 @@ function render() { // -> media for the current counts, or null when the plan is
   const p = (async () => {
     const lay = layout(buildRuns(0), 0.05), total = lay.end + 0.3;
     if (!lay.list.length || total > MAXMEDIA) return null;
-    const rate = total > 900 ? 22050 : 32000, OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
+    const rate = total > 2400 ? 16000 : total > 900 ? 22050 : 32000, OAC = window.OfflineAudioContext || window.webkitOfflineAudioContext;
     const oc = new OAC(1, Math.ceil(total * rate), rate);
     place(oc, lay);
     const out = await oc.startRendering();
@@ -679,7 +679,7 @@ async function player(id) {
   if (isSeq) { const own = M.seq.id.startsWith('u'); $('pedit').textContent = own ? '編輯' : '複製並編輯'; $('pedit').dataset.tip = own ? '編輯這個儀軌' : '內建儀軌不能直接修改，複製一份成為我的儀軌' }
   ui(); idleView();
   const total = M.sections.reduce((t, s) => t + (s.kind === 'text' ? 0 : s.end - s.start), 0);
-  await getCtx(total > 900 ? 24000 : 0);
+  await getCtx(total > 2400 ? 16000 : total > 900 ? 24000 : 0);
   const paths = [...new Set(Object.values(M.files))], dec = {};
   for (const [n, path] of paths.entries()) {
     const ab = await fetchBuf(path, paths.length > 1 ? `${n + 1}/${paths.length}` : '');
