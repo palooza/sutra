@@ -390,7 +390,7 @@ li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
         <div class="bar"><b id="bar"></b></div>
       </div>
     </div>
-    <div class="readcue note" id="readcue" hidden><p>📖 儀軌播放到閱讀的部分：<b id="rcname"></b>。讀完後回來會從下一段接著播放。</p><div class="play"><button class="main" id="rcopen">開啟閱讀 ›</button><button id="rcskip">略過，繼續播放</button></div></div>
+    <div class="readcue note" id="readcue" hidden><p><span id="rcintro">📖 播放到閱讀的部分：</span><b id="rcname"></b></p><p id="rctext" hidden></p><div class="play"><button class="main" id="rcopen">開啟閱讀 ›</button><button id="rcskip">略過，繼續播放</button></div></div>
     <div class="seg capm"><span class="seg" id="viewmode"><button data-v="cap" aria-pressed="true">字幕</button><button data-v="img" aria-pressed="false">佛像</button></span><span class="seg" id="capmode"><button data-v="on" aria-pressed="true">逐字上色</button><button data-v="off" aria-pressed="false">只顯示文字</button></span><button id="awake" class="tgl" aria-pressed="true" data-tip="播放時螢幕不會自動關閉">☀ 螢幕常亮</button></div>
     <h2>順序 <small>點任一段即從該段開始播放</small></h2>
     <ol id="outline"></ol>
