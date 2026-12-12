@@ -1049,6 +1049,7 @@ function page(id) {
   for (const sec of ['home', 'editor', 'player', 'reader', 'about', 'settings']) $(sec).hidden = sec !== id;
   $('back').hidden = false; document.querySelector('main').classList.remove('tabsOn'); scrollTo(0, 0);
   $('appver').textContent = self.APP_VERSION || ''; $('bakmsg').textContent = ''; $('updmsg').textContent = '';
+  $('awakeset').checked = G.awake; $('awsec').hidden = !('wakeLock' in navigator);
   $('autoupd').checked = autoUpd(); $('updsec').hidden = !!self.BUNDLED && !self.UPDATE_URL;
   document.title = id === 'about' ? '說明' : '設定';
   return Promise.resolve();
@@ -1273,6 +1274,7 @@ function setRate(v) {
 $('slower').onclick = () => setRate(G.prate - PSTEP);
 $('faster').onclick = () => setRate(G.prate + PSTEP);
 $('prate').onclick = () => setRate(1);
+$('awakeset').onchange = () => { G.awake = $('awakeset').checked; saveG() };
 $('awake').onclick = () => { G.awake = !G.awake; ui(); wake(G.awake); tipFlash($('awake')) };
 // HD: per practice or ritual. The HD files download only when it is turned on (the service worker keeps them for offline use).
 const useHd = id => !self.BUNDLED && G.hd.includes(id);
