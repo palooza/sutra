@@ -206,7 +206,7 @@ const seqInfo = q => { const n = q.items.filter(it => it.p).length, t = q.items.
 async function home() {
   try { sessionStorage.removeItem('paw:ret') } catch (e) {}
   stopAll(); state = 'idle'; M = null;
-  $('player').hidden = true; $('editor').hidden = true; $('reader').hidden = true; $('about').hidden = true; $('home').hidden = false; $('back').hidden = true; rstop(); document.querySelector('main').classList.add('tabsOn');
+  $('player').hidden = true; $('editor').hidden = true; $('reader').hidden = true; $('about').hidden = true; $('settings').hidden = true; $('home').hidden = false; $('back').hidden = true; rstop(); document.querySelector('main').classList.add('tabsOn');
   await loadList();
   renderHome(); installHint(); offlineStatus();
   document.title = '蘭老師持誦';
@@ -956,7 +956,7 @@ async function showNotes(el, pids) {
 }
 async function player(id) {
   stopAll(); state = 'idle'; resumeSi = -1; cue = null; $('readcue').hidden = true;
-  for (const sec of ['home', 'editor', 'reader', 'about']) $(sec).hidden = true; rstop();
+  for (const sec of ['home', 'editor', 'reader', 'about', 'settings']) $(sec).hidden = true; rstop();
   $('player').hidden = false; $('back').hidden = false; document.querySelector('main').classList.remove('tabsOn'); window.scrollTo(0, 0);
   bufs = {}; $('go').disabled = true; $('go').textContent = '載入中…'; $('stop').disabled = true; $('prev').disabled = true; $('next').disabled = true;
   PID = id; lastSit = null; if (media) { URL.revokeObjectURL(media.url); media = null } AUD.removeAttribute('src'); AUD.load(); mode = 'media';
@@ -1011,7 +1011,7 @@ function newSeq(from) {
 async function editor(id) {
   stopAll(); state = 'idle'; M = null;
   await loadList();
-  $('home').hidden = true; $('player').hidden = true; $('reader').hidden = true; $('about').hidden = true; $('editor').hidden = false; $('back').hidden = false; rstop();
+  $('home').hidden = true; $('player').hidden = true; $('reader').hidden = true; $('about').hidden = true; $('settings').hidden = true; $('editor').hidden = false; $('back').hidden = false; rstop();
   document.querySelector('main').classList.remove('tabsOn'); scrollTo(0, 0);
   EID = id; const q = editing();
   if (!q) { location.hash = ''; return }
@@ -1044,16 +1044,17 @@ $('pedit').onclick = () => {
   location.hash = 'edit:' + (q.id.startsWith('u') ? q.id : newSeq(q).id);
 };
 
-function about() {
+function page(id) {
   stopAll(); state = 'idle'; rstop(); PID = '';
-  for (const sec of ['home', 'editor', 'player', 'reader']) $(sec).hidden = true;
-  $('about').hidden = false; $('back').hidden = false; document.querySelector('main').classList.remove('tabsOn'); scrollTo(0, 0);
+  for (const sec of ['home', 'editor', 'player', 'reader', 'about', 'settings']) $(sec).hidden = sec !== id;
+  $('back').hidden = false; document.querySelector('main').classList.remove('tabsOn'); scrollTo(0, 0);
   $('appver').textContent = self.APP_VERSION || ''; $('bakmsg').textContent = ''; $('updmsg').textContent = '';
-  $('autoupd').checked = autoUpd(); $('updsec').hidden = !!self.BUNDLED && !self.UPDATE_URL; document.title = '說明';
+  $('autoupd').checked = autoUpd(); $('updsec').hidden = !!self.BUNDLED && !self.UPDATE_URL;
+  document.title = id === 'about' ? '說明' : '設定';
   return Promise.resolve();
 }
 async function openPractice(id) {
-  if (id === 'about') return about();
+  if (id === 'about' || id === 'settings') return page(id);
   if (!id.startsWith('seq:')) { await loadList(); const p = LIST.find(x => x.id === id); if (id.includes('~') || (p && p.kind === 'text')) return reader(id) }
   return player(id);
 }
@@ -1202,7 +1203,7 @@ $('rretb').onclick = () => {
 };
 async function reader(id) {
   stopAll(); state = 'idle'; rstop();
-  for (const sec of ['home', 'editor', 'player', 'about']) $(sec).hidden = true;
+  for (const sec of ['home', 'editor', 'player', 'about', 'settings']) $(sec).hidden = true;
   $('reader').hidden = false; $('back').hidden = false; document.querySelector('main').classList.remove('tabsOn'); scrollTo(0, 0);
   if (R.id !== id) { R.tally = {}; R.si = 0; R.li = 0; R.ci = 0; R.rep = 1; R.cnt = 0 }
   R.id = id; PID = '';
@@ -1223,6 +1224,7 @@ function route() {
   (id.startsWith('edit:') ? editor(id.slice(5)) : id ? openPractice(id) : home()).catch(e => { $('go').textContent = '載入失敗'; $('sec').textContent = String(e) });
 }
 $('infob').onclick = () => { location.hash = 'about' };
+$('setb').onclick = () => { location.hash = 'settings' };
 $('back').onclick = () => { location.hash = !$('editor').hidden ? 'seq:' + EID : !$('reader').hidden && R.ret ? R.ret.seq : '' };
 $('go').onclick = go;
 $('prev').onclick = prev;
@@ -1281,7 +1283,7 @@ $('rcskip').onclick = () => { $('readcue').hidden = true; if (cue) resumeAfter(c
 function resumeAfter(si) { if (fwd(si + 1) < 0) finish(); else playFrom(si + 1) }
 $('pstar').onclick = () => { toggleFav(PID); ui(); tipFlash($('pstar')) };
 $('offi').onclick = () => tipFlash($('offi'));
-$('upd').onclick = () => { if (self.BUNDLED) location.hash = 'about'; else location.reload() };
+$('upd').onclick = () => { if (self.BUNDLED) location.hash = 'settings'; else location.reload() };
 for (const b of document.querySelectorAll('.lang button')) b.onclick = () => setScript(b.dataset.sc);
 if (G.script === 's') setScript('s');
 addEventListener('hashchange', route);
