@@ -232,6 +232,14 @@ li.grp{padding:0;border-bottom:0;margin-top:10px}
 li.grp .row{grid-template-columns:minmax(0,1fr) 28px;min-height:44px;padding:8px 6px}
 li.grp .nm{font:700 17px/1.3 var(--serif);color:var(--gold2)}
 li.in .row{padding-left:14px}
+li.grp{flex-wrap:nowrap;gap:4px}
+.skp{flex:none;width:40px;height:40px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;border:1px solid var(--gold);background:#e7a92f1a;color:var(--gold2)}
+.skp::before{content:"";width:20px;height:20px;background:currentColor;-webkit-mask:var(--spk) center/contain no-repeat;mask:var(--spk) center/contain no-repeat}
+.skp{--spk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8v4h3l4 3.5v-11L6 8z' fill='black'/%3E%3Cpath d='M13 7.5a3.5 3.5 0 0 1 0 5M15.5 5a7 7 0 0 1 0 10'/%3E%3C/svg%3E")}
+.skp[aria-pressed=false]{border-color:var(--line);background:transparent;color:var(--dim);--spk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8v4h3l4 3.5v-11L6 8z' fill='black'/%3E%3Cpath d='M13 7.5l5 5M18 7.5l-5 5'/%3E%3C/svg%3E")}
+li.skip .nm{color:var(--dim);opacity:.7}
+li.skip .row{cursor:default}
+li.skip .row:hover{background:transparent}
 li.txt{padding:10px 6px 10px 44px;opacity:.55}
 li.txt .nm small{display:block;color:var(--dim);font-size:13px}
 .fld{display:grid;gap:6px;margin:6px 0 22px;color:var(--dim);font-size:14px}
@@ -243,11 +251,13 @@ li.ei{border-bottom:1px solid var(--line);padding:4px 0}
 .ei .star{font-size:16px}
 .ei.drag{background:#2b3468;border-radius:10px}
 #editor h2{margin-top:24px}
-.eadd{display:flex;flex-wrap:wrap;gap:8px;margin-bottom:26px}
+.eadd{margin-bottom:26px}
+.eadd h3{font:600 14px var(--sans);color:var(--gold2);letter-spacing:.15em;margin:18px 4px 8px}.eadd h3:first-child{margin-top:4px}
+.eadd div{display:flex;flex-wrap:wrap;gap:8px}
 .eadd button{min-height:44px;font-size:15px;transition:background .2s}
 .eadd button.ok{background:#2f7d4f;border-color:#5fbf86}
 .erow{display:flex;gap:12px;flex-wrap:wrap;justify-content:space-between;margin-bottom:30px}
-#edel{border-color:#b0524a;color:#f0b0a8}
+#edel{border-color:#b0524a;color:#f0b0a8;min-height:40px;padding:0 14px;font-size:14px;margin-top:6px;flex:none}
 #edel[data-armed="1"]{background:#b0524a;color:#fff}
 .capm{align-items:center}
 .tgl{position:relative;min-height:44px;font-size:15px;padding:0 16px;margin-left:auto}
@@ -386,14 +396,14 @@ li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
   </section>
 
   <section id="editor" hidden>
-    <h1>編輯儀軌</h1>
+    <div class="ph"><h1>編輯儀軌</h1><button id="edel">刪除</button></div>
     <label class="fld">名稱<input id="ename" maxlength="40" autocomplete="off"></label>
     <h2>播放順序 <small>按住 ≡ 拖動排序</small></h2>
     <ol class="lib" id="eitems"></ol>
     <p class="empty" id="eempty">還沒有內容。從下面點選要加入的練習。</p>
     <h2>加入練習 <small>點一下加到最後</small></h2>
     <div class="eadd" id="eadd"></div>
-    <div class="erow"><button class="main" id="edone">完成</button><button id="edel">刪除這個儀軌</button></div>
+    <div class="erow"><button class="main" id="edone">完成</button></div>
   </section>
 
   <section id="about" hidden>

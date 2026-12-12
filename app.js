@@ -204,7 +204,7 @@ async function loadList() {
 const seqById = id => RIT.find(r => r.id === id) || G.seqs.find(q => q.id === id);
 const seqInfo = q => { const n = q.items.filter(it => it.p).length, t = q.items.length - n; return n ? `${n} 個練習${t ? `・${t} 段尚無錄音（略過）` : ''}` : '還沒有內容' };
 async function home() {
-  try { sessionStorage.removeItem('paw:ret') } catch (e) {}
+  try { sessionStorage.removeItem('paw:ret'); for (const k of Object.keys(sessionStorage)) if (k.startsWith('paw:skip:')) sessionStorage.removeItem(k) } catch (e) {}
   stopAll(); state = 'idle'; M = null;
   $('player').hidden = true; $('editor').hidden = true; $('reader').hidden = true; $('about').hidden = true; $('settings').hidden = true; $('home').hidden = false; $('back').hidden = true; rstop(); document.querySelector('main').classList.add('tabsOn');
   await loadList();
@@ -474,13 +474,17 @@ function setFull(on) {
 const fmt = d => { d = Math.round(d); return `${Math.floor(d / 60)}:${String(d % 60).padStart(2, '0')}` };
 function outline() {
   let h = '', g = null, n = 0;
+  const seq = !!M.seq, skb = (gi, name) => seq ? `<button class="skp" data-skip="${gi}" aria-pressed="${!SKIP.has(String(gi))}" aria-label="${SKIP.has(String(gi)) ? `本次略過「${esc(name)}」，點一下恢復` : `本次播放「${esc(name)}」，點一下略過`}"></button>` : '';
   M.sections.forEach((s, i) => {
     if (s.kind === 'text') { h += `<li class="txt"><span class="nm">${esc(s.label)}<small>尚無錄音，播放時略過</small></span></li>`; g = null; return }
-    if (s.group && s.gi !== g) { g = s.gi; h += `<li class="grp"><button class="row" data-s="${i}" aria-label="從「${esc(s.group)}」開始播放"><span class="nm">${esc(s.group)}</span><span class="pl">▶</span></button></li>` }
+    if (skipped(s)) { // a skipped item: only its header, dimmed, with the toggle to bring it back
+      if (s.gi !== g) { g = s.gi; h += `<li class="grp skip${s.group ? '' : ' one'}">${skb(s.gi, s.group || s.label)}<span class="row"><span class="nm">${esc(s.group || s.label)}<small>本次略過</small></span></span></li>` }
+      return }
+    if (s.group && s.gi !== g) { g = s.gi; h += `<li class="grp">${skb(s.gi, s.group)}<button class="row" data-s="${i}" aria-label="從「${esc(s.group)}」開始播放"><span class="nm">${esc(s.group)}</span><span class="pl">▶</span></button></li>` }
     if (s.kind === 'sit') { const m = countOf(s); n++;
       h += `<li data-i="${i}"${s.group ? ' class="in"' : ''}><button class="row" data-s="${i}" aria-label="從「${esc(s.label)}」開始"><span class="no">${n}</span><span class="nm">${esc(s.label)}<small>${m ? `定時 ${m} 分` : '不定時'}</small></span><span class="pl">▶</span></button>
       <span class="ctl"><span class="presets">${[0, 10, 15, 20, 40, 60].map(v => `<button data-p="${v}" data-c="${s.id}" aria-pressed="${m === v}">${v || '不定時'}</button>`).join('')}</span><input type="number" inputmode="numeric" min="1" max="${SITMAX}" value="${m || ''}" placeholder="—" data-c="${s.id}" aria-label="打坐分鐘數"> 分</span></li>`; return }
-    if (s.kind === 'read') { h += `<li class="read grp${s.group ? ' in' : ''}"><span class="row"><span class="no">📖</span><span class="nm">${esc(s.label)}<small>閱讀・播放到這裡會暫停</small></span><button class="openread" data-read="${i}">開啟閱讀</button></span></li>`; return }
+    if (s.kind === 'read') { h += `<li class="read grp${s.group ? ' in' : ''}">${s.group ? '' : skb(s.gi, s.label)}<span class="row"><span class="no">📖</span><span class="nm">${esc(s.label)}<small>閱讀・播放到這裡會暫停</small></span><button class="openread" data-read="${i}">開啟閱讀</button></span></li>`; return }
     n++;
     h += `<li data-i="${i}"${s.group ? ' class="in"' : ''}>
     <button class="row" data-s="${i}" aria-label="從「${esc(s.label)}」開始播放"><span class="no">${n}</span>
@@ -490,13 +494,25 @@ function outline() {
   $('outline').innerHTML = h || '<li class="txt"><span class="nm">還沒有內容。點上方「編輯」加入練習。</span></li>';
 }
 // playable sections (text-only items are skipped)
-const playable = i => M.sections[i] && M.sections[i].kind !== 'text' && M.sections[i].kind !== 'read'; // includes 打坐 (sit)
+// 本次略過: in a ritual, any item can be skipped for now (kept for this browser session only, cleared on the next visit)
+let SKIP = new Set();
+const skipKey = () => 'paw:skip:' + PID;
+function loadSkip() { SKIP = new Set(); if (!PID.startsWith('seq:')) return; try { SKIP = new Set(JSON.parse(sessionStorage.getItem(skipKey()) || '[]')) } catch (e) {} }
+const skipped = s => s && s.gi != null && SKIP.has(String(s.gi));
+function toggleSkip(gi) {
+  if (SKIP.has(gi)) SKIP.delete(gi); else SKIP.add(gi);
+  try { sessionStorage.setItem(skipKey(), JSON.stringify([...SKIP])) } catch (e) {}
+  M.order = M.sections.map((s, i) => i).filter(i => playable(i));
+  outline(); if (state === 'idle') idleView(); countsChanged();
+}
+const playable = i => M.sections[i] && M.sections[i].kind !== 'text' && M.sections[i].kind !== 'read' && !skipped(M.sections[i]); // includes 打坐 (sit)
 const fwd = i => { for (; i < M.sections.length; i++) if (playable(i)) return i; return -1 };
 const back = i => { for (; i >= 0; i--) if (playable(i)) return i; return -1 };
 function buildRuns(start) {
   const items = []; let gap = false;
   M.sections.slice(start).forEach((s, k) => {
     const si = start + k;
+    if (skipped(s)) return;
     if (s.kind === 'text' || s.kind === 'read' || s.kind === 'sit') { if (s.kind !== 'text' && items.length) gap = true; return }
     const g = gap; gap = false;
     if (s.kind === 'prayer') { items.push({ si, f: s.file, from: s.start, to: s.end, T: s.timing, gap: g }); return }
@@ -535,7 +551,7 @@ function applyRate() {
   AUD.preservesPitch = AUD.webkitPreservesPitch = AUD.mozPreservesPitch = true;
 }
 const speed = () => mode === 'live' ? liveRate : 1; // recording seconds per timeline second
-const planKey = () => PID + '|' + JSON.stringify(Object.entries(G.counts[PID] || {}).filter(([k]) => !M.sections.some(s => s.id === k && s.kind === 'sit'))); // sit minutes don't change the audio
+const planKey = () => PID + '|' + [...SKIP].sort() + '|' + JSON.stringify(Object.entries(G.counts[PID] || {}).filter(([k]) => !M.sections.some(s => s.id === k && s.kind === 'sit'))); // sit minutes don't change the audio
 const now = () => mode === 'media' ? AUD.currentTime : ctx.currentTime;
 function layout(runs, t0, rate = 1) { // start time of each run, with a short crossfade at the joins
   let t = t0; const out = [], tline = [];
@@ -824,7 +840,7 @@ async function playFrom(si, offset) {
     nodes = place(ctx, lay); tl = lay.tl; tEnd = lay.end; state = 'play';
   }
   // stops for reading steps and sits: at the start of the silence (GAP) the plan leaves before the next section
-  marks = M.sections.map((s, i) => s.kind === 'read' || s.kind === 'sit' ? { si: i, sit: s.kind === 'sit', t: (e => e ? e.at - (e.gap ? GAP - 0.1 : 0) : tEnd)(tl.find(e => e.si > i)) } : null).filter(Boolean);
+  marks = M.sections.map((s, i) => (s.kind === 'read' || s.kind === 'sit') && !skipped(s) ? { si: i, sit: s.kind === 'sit', t: (e => e ? e.at - (e.gap ? GAP - 0.1 : 0) : tEnd)(tl.find(e => e.si > i)) } : null).filter(Boolean);
   startPos = now();
   setBtns(); wake(true); frame(); posState();
   if ('mediaSession' in navigator) {
@@ -964,7 +980,7 @@ async function player(id) {
   if (isSeq) await loadList(); else loadList().catch(() => {});
   const hd = useHd(id);
   M = isSeq ? await seqManifest(id.slice(4), hd) : await practiceManifest(id, '', hd); M.hd = hd;
-  M.order = M.sections.map((s, i) => i).filter(i => playable(i));
+  loadSkip(); M.order = M.sections.map((s, i) => i).filter(i => playable(i));
   pruneToManifest();
   $('ptitle').textContent = M.title; $('psub').textContent = M.subtitle || ''; document.title = M.title;
   $('pedit').hidden = !isSeq;
@@ -1015,15 +1031,29 @@ async function editor(id) {
   document.querySelector('main').classList.remove('tabsOn'); scrollTo(0, 0);
   EID = id; const q = editing();
   if (!q) { location.hash = ''; return }
-  $('ename').value = q.title; $('edel').dataset.armed = ''; $('edel').textContent = '刪除這個儀軌';
+  $('ename').value = q.title; $('edel').dataset.armed = ''; $('edel').textContent = '刪除';
   renderEditor(); document.title = '編輯：' + q.title;
+}
+// 加入練習 is grouped in the usual order of a ritual: opening (發心・懺悔), 聖號, 心咒 (佛, then 菩薩, 佛母, 上師), 修法, then 迴向.
+// A practice not listed here falls into 心咒 or 修法 by its practices.json "cat", otherwise 其他 (before 迴向).
+const ECATS = [
+  ['發心・懺悔', ['siwuliang', 'chaodu-kaishi', 'chaodu-chanhui']],
+  ['聖號', ['amituo', 'yaoshi-shenghao', 'dizang-shenghao']],
+  ['心咒', ['dari', 'daguangming', 'yaoshi', 'jiefu-zhou', 'guanyin', 'liuzi-changdiao', 'wenshu', 'dizang', 'jingang-saduo', 'baisangai-xin', 'lvdumu', 'lianshi']],
+  ['修法', ['dabai-sangai', 'molizhi', 'longwang', 'longwang-shizi', 'longwang-tancheng', 'weisang', 'lianshi-qiju', 'yanmo-zan', 'puxian', 'dazuo']],
+  ['其他', []],
+  ['迴向', ['dazuo-huixiang', 'qianchu-huixiang', 'chaodu-huixiang']]];
+function ecats() {
+  const at = id => { for (const [c, ids] of ECATS) { const i = ids.indexOf(id); if (i >= 0) return [c, i] } return null };
+  const fb = p => p.cat === '咒語・聖號' ? '心咒' : p.cat === '修法' ? '修法' : '其他';
+  return ECATS.map(([c]) => [c, LIST.filter(p => (at(p.id) || [fb(p)])[0] === c).sort((a, b) => ((at(a.id) || [, 999])[1]) - ((at(b.id) || [, 999])[1]))]).filter(([, ps]) => ps.length);
 }
 function renderEditor() {
   const q = editing(); if (!q) return;
   $('eitems').innerHTML = q.items.map((it, i) => { const p = LIST.find(x => x.id === it.p);
     return `<li class="pcw ei" data-k="${it.k}"><button class="grip" aria-label="拖動或用方向鍵調整順序">≡</button><span class="eno">${i + 1}</span><span class="et">${esc(p.title)}<small>${esc(p.subtitle)}</small></span><button class="star" data-rm="${it.k}" aria-label="移除「${esc(p.title)}」">✕</button></li>` }).join('');
   $('eempty').hidden = q.items.length > 0;
-  $('eadd').innerHTML = LIST.map(p => `<button data-add="${p.id}">＋ ${esc(p.title)}</button>`).join('');
+  $('eadd').innerHTML = ecats().map(([c, ps]) => `<h3>${esc(c)}</h3><div>${ps.map(p => `<button data-add="${p.id}">＋ ${esc(p.title)}</button>`).join('')}</div>`).join('');
 }
 $('ename').oninput = () => { const q = editing(); if (q) { q.title = $('ename').value.trim() || '我的儀軌'; saveG() } };
 $('editor').addEventListener('click', e => {
@@ -1035,7 +1065,7 @@ $('editor').addEventListener('click', e => {
 $('edone').onclick = () => { location.hash = 'seq:' + EID };
 $('edel').onclick = () => {
   const b = $('edel');
-  if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = '再點一次確認刪除'; setTimeout(() => { b.dataset.armed = ''; b.textContent = '刪除這個儀軌' }, 4000); return }
+  if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = '再點一次確認刪除'; setTimeout(() => { b.dataset.armed = ''; b.textContent = '刪除' }, 4000); return }
   G.seqs = G.seqs.filter(q => q.id !== EID); G.favs = G.favs.filter(f => f !== 'seq:' + EID); delete G.counts['seq:' + EID]; saveG(); G.tab = 'seq'; location.hash = '';
 };
 $('newseq').onclick = () => { const q = newSeq(); location.hash = 'edit:' + q.id };
@@ -1233,6 +1263,7 @@ $('next').onclick = next;
 $('stop').onclick = () => { stopAll(); state = 'idle'; idleView() };
 $('outline').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.skip) { toggleSkip(b.dataset.skip); return }
   if (b.dataset.read) { const si = +b.dataset.read; stopAll(); state = 'idle'; setBtns(); openRead(si); return }
   if (b.dataset.s) { playFrom(+b.dataset.s); scrollTo({ top: 0, behavior: 'smooth' }) }
   else if (b.dataset.p) setCount(b.dataset.c, +b.dataset.p);
