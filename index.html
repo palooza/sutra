@@ -129,8 +129,8 @@ li input{font:inherit;font-size:16px;width:76px;min-height:40px;border-radius:10
 .tb{position:relative;min-height:40px;min-width:40px;padding:0 8px;display:inline-grid;place-content:center;border-color:transparent;color:var(--dim)}
 .tb:hover{color:var(--ink)}
 .tb svg{display:block}
-#upd{color:var(--gold2)}
-#upd::before{content:"";position:absolute;top:7px;right:7px;width:8px;height:8px;border-radius:50%;background:#e2483d;box-shadow:0 0 0 2px var(--bg)}
+#upd.ready{color:var(--gold2)}
+#upd.ready::before{content:"";position:absolute;top:7px;right:7px;width:8px;height:8px;border-radius:50%;background:#e2483d;box-shadow:0 0 0 2px var(--bg)}
 .lang{display:inline-flex;border:1px solid var(--line);border-radius:999px;overflow:hidden}
 .lang button{min-height:34px;padding:0 10px;border:0;border-radius:0;font-size:14px;color:var(--dim)}
 .lang button[aria-pressed=true]{background:var(--ink);color:#1b1630}
@@ -142,6 +142,8 @@ li input{font:inherit;font-size:16px;width:76px;min-height:40px;border-radius:10
 .pcw .pc{flex:1}
 .star{min-height:44px;min-width:44px;padding:0;border-color:transparent;font-size:22px;color:var(--dim);line-height:1}
 .star[aria-pressed=true]{color:var(--gold2)}
+.star.del{position:relative;display:grid;place-items:center}
+.star.del.armed{background:#b0524a;border-color:#b0524a;color:#fff;border-radius:50%}
 .grip{min-height:44px;min-width:36px;padding:0;border-color:transparent;color:var(--dim);font-size:22px;touch-action:none;cursor:grab}
 .pcw.drag{position:relative;z-index:5;opacity:.92}
 .pcw.drag .pc{border-color:var(--gold);background:#2b3468;box-shadow:0 10px 30px #0008}
@@ -368,8 +370,7 @@ li.read .no{text-align:center}
 <main>
   <div class="bar0">
     <button class="back" id="back" hidden>← 返回</button><span class="sp"></span>
-    <button class="tb" id="upd" hidden data-tip="有新版本，點一下更新" aria-label="有新版本，點一下更新"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M16 10a6 6 0 1 1-2-4.5"/><path d="M15 2.5v3.6h-3.6"/></svg></button>
-    <button class="tb" id="offi" data-tip="正在下載，以便離線使用" aria-label="正在下載，以便離線使用"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 17h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 6 9.5 3.75 3.75 0 0 0 6 17z"/><path id="offmark" d="M11 10v5m-2.2-2.2L11 15l2.2-2.2"/></svg></button>
+    <button class="tb" id="upd" data-tip="檢查更新" aria-label="檢查更新"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M16 10a6 6 0 1 1-2-4.5"/><path d="M15 2.5v3.6h-3.6"/></svg></button>
     <button class="tb" id="setb" data-tip="設定" aria-label="設定"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
     <button class="tb" id="infob" data-tip="說明" aria-label="說明"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5"/><circle cx="10" cy="6.2" r=".6" fill="currentColor"/></svg></button>
     <span class="lang" role="group" aria-label="文字"><button data-sc="t" aria-pressed="true">繁</button><button data-sc="s" aria-pressed="false">简</button></span>
