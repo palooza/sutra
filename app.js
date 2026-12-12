@@ -67,20 +67,22 @@ function pruneToList() {
 function pruneToManifest() { // drop counts for sections that are gone, bad values, or values equal to the recording
   const c = G.counts[PID]; if (!c) return;
   for (const k of Object.keys(c)) {
-    const s = M.sections.find(x => x.id === k && x.kind === 'chant'), n = Math.round(+c[k]);
-    if (!s || !(n >= 1 && n <= 1080) || n === s.count) delete c[k]; else c[k] = n;
+    const s = M.sections.find(x => x.id === k && (x.kind === 'chant' || x.kind === 'sit')), n = Math.round(+c[k]);
+    if (!s || !(s.kind === 'sit' ? n >= 0 && n <= SITMAX : n >= 1 && n <= 1080) || n === s.count) delete c[k]; else c[k] = n;
   }
   if (!Object.keys(c).length) delete G.counts[PID];
   saveG();
 }
-const countOf = s => (G.counts[PID] || {})[s.id] || s.count;
+const countOf = s => (c => s.id in c ? c[s.id] : s.count)(G.counts[PID] || {});
+const SITMAX = 600;
 function setCount(id, n) {
   const s = M.sections.find(x => x.id === id); if (!s) return;
-  n = Math.max(1, Math.min(1080, Math.round(+n || 1)));
+  const sit = s.kind === 'sit'; // 打坐: minutes, 0 = 不定時 (open: tap to end)
+  n = sit ? Math.max(0, Math.min(SITMAX, Math.round(+n || 0))) : Math.max(1, Math.min(1080, Math.round(+n || 1)));
   const c = G.counts[PID] || (G.counts[PID] = {});
   if (n === s.count) delete c[id]; else c[id] = n;
   if (!Object.keys(c).length) delete G.counts[PID];
-  ui(); countsChanged();
+  ui(); if (!sit) countsChanged();
 }
 const isFav = id => G.favs.includes(id);
 function toggleFav(id) { G.favs = isFav(id) ? G.favs.filter(x => x !== id) : [...G.favs, id]; saveG() }
@@ -465,6 +467,9 @@ function outline() {
   M.sections.forEach((s, i) => {
     if (s.kind === 'text') { h += `<li class="txt"><span class="nm">${esc(s.label)}<small>尚無錄音，播放時略過</small></span></li>`; g = null; return }
     if (s.group && s.gi !== g) { g = s.gi; h += `<li class="grp"><button class="row" data-s="${i}" aria-label="從「${esc(s.group)}」開始播放"><span class="nm">${esc(s.group)}</span><span class="pl">▶</span></button></li>` }
+    if (s.kind === 'sit') { const m = countOf(s); n++;
+      h += `<li data-i="${i}"${s.group ? ' class="in"' : ''}><button class="row" data-s="${i}" aria-label="從「${esc(s.label)}」開始"><span class="no">${n}</span><span class="nm">${esc(s.label)}<small>${m ? `定時 ${m} 分` : '不定時'}</small></span><span class="pl">▶</span></button>
+      <span class="ctl"><span class="presets">${[0, 10, 20, 30, 60].map(v => `<button data-p="${v}" data-c="${s.id}" aria-pressed="${m === v}">${v || '不定時'}</button>`).join('')}</span><input type="number" inputmode="numeric" min="1" max="${SITMAX}" value="${m || ''}" placeholder="—" data-c="${s.id}" aria-label="打坐分鐘數"> 分</span></li>`; return }
     if (s.kind === 'read') { h += `<li class="read grp${s.group ? ' in' : ''}"><span class="row"><span class="no">📖</span><span class="nm">${esc(s.label)}<small>閱讀・播放到這裡會暫停</small></span><button class="openread" data-read="${i}">開啟閱讀</button></span></li>`; return }
     n++;
     h += `<li data-i="${i}"${s.group ? ' class="in"' : ''}>
@@ -475,28 +480,29 @@ function outline() {
   $('outline').innerHTML = h || '<li class="txt"><span class="nm">還沒有內容。點上方「編輯」加入練習。</span></li>';
 }
 // playable sections (text-only items are skipped)
-const playable = i => M.sections[i] && M.sections[i].kind !== 'text' && M.sections[i].kind !== 'read';
+const playable = i => M.sections[i] && M.sections[i].kind !== 'text' && M.sections[i].kind !== 'read'; // includes 打坐 (sit)
 const fwd = i => { for (; i < M.sections.length; i++) if (playable(i)) return i; return -1 };
 const back = i => { for (; i >= 0; i--) if (playable(i)) return i; return -1 };
 function buildRuns(start) {
-  const items = [];
+  const items = []; let gap = false;
   M.sections.slice(start).forEach((s, k) => {
     const si = start + k;
-    if (s.kind === 'text' || s.kind === 'read') return;
-    if (s.kind === 'prayer') { items.push({ si, f: s.file, from: s.start, to: s.end, T: s.timing }); return }
+    if (s.kind === 'text' || s.kind === 'read' || s.kind === 'sit') { if (s.kind !== 'text' && items.length) gap = true; return }
+    const g = gap; gap = false;
+    if (s.kind === 'prayer') { items.push({ si, f: s.file, from: s.start, to: s.end, T: s.timing, gap: g }); return }
     const K = s.cuts.length, N = countOf(s);
     for (let n = 1; n <= N; n++) {
       const rec = K === 1 ? 0 : n === N ? K - 1 : (n - 1) % (K - 1);
       let from = s.cuts[rec];
       if (rec === 0 && n > 1) from = s.loopStart;
       if (rec === 0 && n === 1 && k === 0 && s.loopStart > s.cuts[0]) from = Math.max(s.cuts[0], s.loopStart - 0.3);
-      items.push({ si, f: s.file, from, to: rec === K - 1 ? s.end : s.cuts[rec + 1], n, N, rec, T: s.timing[rec] });
+      items.push({ si, f: s.file, from, to: rec === K - 1 ? s.end : s.cuts[rec + 1], n, N, rec, T: s.timing[rec], gap: g && n === 1 });
     }
   });
   const runs = [];
   for (const it of items) {
     const r = runs[runs.length - 1];
-    if (r && r.f === it.f && Math.abs(r.to - it.from) < 1e-3) { r.to = it.to; r.items.push(it) } else runs.push({ f: it.f, from: it.from, to: it.to, items: [it] });
+    if (r && !it.gap && r.f === it.f && Math.abs(r.to - it.from) < 1e-3) { r.to = it.to; r.items.push(it) } else runs.push({ f: it.f, from: it.from, to: it.to, items: [it], gap: it.gap });
   }
   return runs;
 }
@@ -505,7 +511,7 @@ function buildRuns(start) {
 // file and played by an <audio> element, so it keeps playing with the screen locked and shows
 // lock-screen controls. Very long plans (> 45 min) fall back to live Web Audio scheduling.
 const AUD = new Audio(); AUD.preload = 'auto'; AUD.setAttribute('playsinline', '');
-const MAXMEDIA = 70 * 60;
+const MAXMEDIA = 70 * 60, GAP = 0.8; // GAP: silence where the plan stops for a sit or a reading step
 let marks = [], startPos = 0, cue = null, pendingResume = null, resumeSi = -1;
 let mode = 'media', media = null, renderJob = null, wl = null, lastMeta = '', liveRate = 1;
 // playback speed: the <audio> element keeps the pitch (preservesPitch) and its clock is recording time,
@@ -516,11 +522,12 @@ function applyRate() {
   AUD.preservesPitch = AUD.webkitPreservesPitch = AUD.mozPreservesPitch = true;
 }
 const speed = () => mode === 'live' ? liveRate : 1; // recording seconds per timeline second
-const planKey = () => PID + '|' + JSON.stringify(G.counts[PID] || {});
+const planKey = () => PID + '|' + JSON.stringify(Object.entries(G.counts[PID] || {}).filter(([k]) => !M.sections.some(s => s.id === k && s.kind === 'sit'))); // sit minutes don't change the audio
 const now = () => mode === 'media' ? AUD.currentTime : ctx.currentTime;
 function layout(runs, t0, rate = 1) { // start time of each run, with a short crossfade at the joins
   let t = t0; const out = [], tline = [];
   runs.forEach((r, k) => {
+    if (r.gap && k) t += XF + GAP;
     const d = (r.to - r.from) / rate, last = k === runs.length - 1;
     out.push({ r, t, d, k, rate });
     for (const it of r.items) tline.push({ ...it, at: t + (it.from - r.from) / rate });
@@ -575,11 +582,11 @@ function seekAudio(t) {
 const SILENT = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQIAAAAAAA==';
 async function wake(on) {
   if (!('wakeLock' in navigator)) return;
-  if (on && G.awake && state === 'play' && document.visibilityState === 'visible') {
+  if (on && G.awake && (state === 'play' || state === 'sit') && document.visibilityState === 'visible') {
     if (!wl) { try { wl = await navigator.wakeLock.request('screen'); wl.addEventListener('release', () => { wl = null }) } catch (e) {} }
   } else if (wl) { try { await wl.release() } catch (e) {} wl = null }
 }
-document.addEventListener('visibilitychange', () => { wake(true); if (document.visibilityState === 'visible' && state !== 'idle') frame() });
+document.addEventListener('visibilitychange', () => { wake(true); if (state === 'sit') sitTick(); else if (document.visibilityState === 'visible' && state !== 'idle') frame() });
 function cursor() {
   const t = now(); let cur = null;
   for (const e of tl) { if (e.at <= t + 0.02) cur = e; else break }
@@ -602,7 +609,7 @@ function posState() {
 }
 function frame() {
   cancelAnimationFrame(raf);
-  if (state === 'idle') return;
+  if (state === 'idle' || state === 'sit') return;
   if (state === 'play' && checkMarks()) return;
   if (state === 'play' && now() >= tEnd - 0.02) { finish(); return }
   const cur = cursor(); meta(cur);
@@ -625,8 +632,8 @@ function frame() {
   }
   raf = requestAnimationFrame(frame);
 }
-AUD.addEventListener('timeupdate', () => { if (state === 'play' && mode === 'media') { if (checkMarks()) return; meta(cursor()); if (document.visibilityState !== 'visible' && AUD.currentTime >= tEnd - 0.05) finish() } });
-AUD.addEventListener('ended', () => { if (state === 'play' && mode === 'media') finish() });
+AUD.addEventListener('timeupdate', () => { if (state === 'sit') return sitTick(); if (state === 'play' && mode === 'media') { if (checkMarks()) return; meta(cursor()); if (document.visibilityState !== 'visible' && AUD.currentTime >= tEnd - 0.05) finish() } });
+AUD.addEventListener('ended', () => { if (state === 'sit') sitAudioEnded(); else if (state === 'play' && mode === 'media') finish() });
 AUD.addEventListener('pause', () => { if (state === 'play' && mode === 'media' && !AUD.ended && !switching) { state = 'pause'; setBtns(); wake(false) } });
 AUD.addEventListener('play', () => { if (state === 'pause' && mode === 'media') { state = 'play'; setBtns(); wake(true); frame() } });
 let switching = false, unlocked = false;
@@ -634,7 +641,7 @@ let switching = false, unlocked = false;
 function checkMarks() {
   const t = now(), m = marks.find(m => m.t > startPos + 0.05 && t >= m.t - 0.05 && !m.done);
   if (!m) return false;
-  m.done = true; go(); showCue(m); return true;
+  m.done = true; if (m.sit) startSit(m.si); else { go(); showCue(m) } return true;
 }
 function showCue(m) {
   cue = m; const s = M.sections[m.si];
@@ -653,7 +660,7 @@ function stopAll() {
   switching = true; AUD.pause(); switching = false;
   for (const n of nodes) { try { n.stop() } catch (e) {} } nodes = [];
   cancelAnimationFrame(raf); if (ctx && ctx.state === 'running') ctx.suspend();
-  wake(false);
+  clearSit(); wake(false);
 }
 function idleView() {
   const s = M.sections[M.order[0]] || { label: '尚無內容', text: '' };
@@ -663,24 +670,117 @@ function idleView() {
   setBtns();
 }
 let prepping = false;
+// ---------- 打坐 (sit) ----------
+// A sit is timed (count = minutes: a bell at the start, three at the end) or open (count 0: a bell at the start,
+// then elapsed time until the person taps 結束打坐). Time always comes from the wall clock (Date.now), never from
+// counting ticks, so a sleeping page or a locked screen can't make it wrong. The sound plays on the same <audio>
+// element as the recordings: a timed sit is ONE mp3 built here, bell1 + silent frames up to the chosen time + bell3,
+// so the end bell rings on time with the screen locked (iOS keeps an audio element playing; timers it may stop).
+// An open sit plays bell1, then loops a minute of silence, which keeps the app alive and on the lock screen.
+// If the audio was stopped (a phone call, …), the wall clock rings bell3 as soon as the page runs again.
+let S = null, sitT = 0, SND = null, SNDV = null;
+const SFR = 576 / 22050; // one MPEG-2 Layer III frame (sounds/*.mp3 are 22.05 kHz mono; tools/make_bell.py)
+const loadSnd = () => SND || (SND = Promise.all(['bell1', 'bell3', 'silence'].map(n => fetch(`sounds/${n}.mp3`).then(r => { if (!r.ok) throw new Error(n); return r.arrayBuffer() })))
+  .then(([b1, b3, z]) => (SNDV = { b1: new Uint8Array(b1), b3: new Uint8Array(b3), z: new Uint8Array(z), n1: mp3Frames(new Uint8Array(b1)) })).catch(e => { SND = null; throw e }));
+function mp3Frames(b) { // frame count of an MPEG-2 Layer III stream (no ID3 or Xing header)
+  const BR = [0, 8, 16, 24, 32, 40, 48, 56, 64, 80, 96, 112, 128, 144, 160]; let n = 0;
+  for (let i = 0; i + 4 <= b.length; n++) i += 72 * BR[b[i + 2] >> 4] * 1000 / 22050 + (b[i + 2] >> 1 & 1) | 0;
+  return n;
+}
+const silence = k => { const z = SNDV.z, out = new Uint8Array(z.length * k); for (let i = 0; i < k; i++) out.set(z, i * z.length); return out };
+const mp3Url = parts => URL.createObjectURL(new Blob(parts, { type: 'audio/mpeg' }));
+const sitEl = () => Math.max(0, (Date.now() - S.at) / 1000);
+function sitPlay(url, loop) {
+  if (S.url && S.url !== url) URL.revokeObjectURL(S.url);
+  S.url = url; switching = true; AUD.loop = !!loop; AUD.src = url; switching = false;
+  AUD.defaultPlaybackRate = AUD.playbackRate = 1; // playback speed is for recordings only
+  return AUD.play().catch(() => {});
+}
+function startSit(si) {
+  const s = M.sections[si], min = countOf(s);
+  stopAll(); $('readcue').hidden = true; setFull(false);
+  try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}
+  state = 'sit'; S = { si, dur: min * 60, at: Date.now(), url: '', rung: false };
+  for (const li of $('outline').children) li.classList.toggle('cur', +li.dataset.i === si);
+  setArt(s.pid || PID); $('cap').innerHTML = ''; $('cap').style.transform = 'translateY(0)'; lastKey = '';
+  const begin = () => {
+    if (!S || S.si !== si) return;
+    // timed: the end bell starts exactly dur seconds after the start bell
+    sitPlay(mp3Url(S.dur ? [SNDV.b1, silence(Math.max(0, Math.round(S.dur / SFR) - SNDV.n1)), SNDV.b3] : [SNDV.b1]));
+    S.at = Date.now();
+  };
+  if (SNDV) begin(); else loadSnd().then(begin).catch(() => {}); // normally loaded with the player, so this stays inside the tap (iOS)
+  sitT = setInterval(sitTick, 500);
+  if ('mediaSession' in navigator) {
+    const tc = x => G.script === 's' ? toS(x) : x; lastMeta = '';
+    try { navigator.mediaSession.metadata = new MediaMetadata({ title: tc(`${s.label}・${min ? min + ' 分' : '不定時'}`), artist: tc(M.title), album: tc('蘭老師持誦'), artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] }) } catch (e) {}
+    const h = { play: () => {}, pause: () => {}, previoustrack: prev, nexttrack: () => endSit(), seekto: null };
+    for (const [k, f] of Object.entries(h)) { try { navigator.mediaSession.setActionHandler(k, f) } catch (e) {} }
+    navigator.mediaSession.playbackState = 'playing';
+  }
+  setBtns(); wake(true); sitTick();
+}
+function sitTick() {
+  if (state !== 'sit' || !S) return;
+  const el = sitEl(), mine = S.url && AUD.src === S.url;
+  if (S.dur) {
+    // audio stopped or behind the clock: ring the end bell now (once), and finish if even that can't play
+    if (mine && AUD.ended) return endSit();
+    if (!S.rung && el >= S.dur + 1.5 && !(mine && !AUD.paused && AUD.currentTime >= S.dur - 1)) { S.rung = el; sitPlay(mp3Url([SNDV ? SNDV.b3 : new Uint8Array()])) }
+    else if (el < S.dur && mine && AUD.paused) AUD.play().catch(() => {});
+    if (el >= (S.rung || S.dur) + 25) return endSit();
+  }
+  if (document.visibilityState !== 'visible') return;
+  const s = M.sections[S.si], min = S.dur / 60;
+  $('sec').textContent = s.group && s.group !== s.label ? `${s.group}・${s.label}` : s.label; $('rec').textContent = '';
+  for (const li of $('outline').children) li.classList.toggle('cur', +li.dataset.i === S.si);
+  if (S.dur) {
+    $('cnt').textContent = fmt(Math.ceil(Math.max(0, S.dur - el))); $('of').textContent = `/ ${min} 分`;
+    beads(Math.min(min, Math.floor(el / 60)), min); $('bar').style.width = Math.min(100, el / S.dur * 100).toFixed(1) + '%';
+  } else {
+    $('cnt').textContent = fmt(Math.floor(el)); $('of').textContent = '已坐';
+    beads(Math.min(60, Math.floor(el / 60)), 60); $('bar').style.width = '0';
+  }
+}
+function sitAudioEnded() {
+  if (!S) return;
+  if (S.dur) return endSit(); // after the end bell
+  if (!SNDV) return;
+  sitPlay(mp3Url([silence(Math.round(60 / SFR))]), true); // open sit: keep quiet audio running
+}
+function endSit() {
+  if (!S) return;
+  const si = S.si, el = S.dur ? Math.min(sitEl(), S.dur) : sitEl(), n = fwd(si + 1);
+  clearSit();
+  if (n >= 0) return playFrom(n);
+  finish(true); $('rec').textContent = `已坐 ${fmt(el)}`;
+}
+function clearSit() {
+  if (!S) return;
+  clearInterval(sitT); AUD.loop = false;
+  const u = S.url; S = null; if (u) setTimeout(() => URL.revokeObjectURL(u), 1000);
+  if (state === 'sit') state = 'idle';
+}
+const hasAudio = () => !!M && (!Object.keys(M.files).length || !!Object.keys(bufs).length); // a practice with no recordings (打坐) is ready at once
 function setBtns() {
-  const ready = !!Object.keys(bufs).length && !prepping;
+  const ready = (state === 'sit' || hasAudio()) && !prepping;
   $('go').disabled = !ready;
-  $('go').innerHTML = !ready ? $('go').innerHTML : state === 'play' ? '❚❚ 暫停' : state === 'pause' ? '▶ 繼續' : '▶ 開始';
+  $('go').innerHTML = !ready ? $('go').innerHTML : state === 'sit' ? '■ 結束打坐' : state === 'play' ? '❚❚ 暫停' : state === 'pause' ? '▶ 繼續' : '▶ 開始';
   $('stop').disabled = state === 'idle'; $('prev').disabled = !ready; $('next').disabled = !ready;
 }
 function finish(user) {
   const m = !user && marks.find(m => !m.done && m.t >= tEnd - 0.1); // the ritual ends with a reading step
-  if (m) { m.done = true; stopAll(); state = 'idle'; setBtns(); showCue(m); return }
+  if (m) { m.done = true; if (m.sit) return startSit(m.si); stopAll(); state = 'idle'; setBtns(); showCue(m); return }
   $('readcue').hidden = true; stopAll(); state = 'idle'; setBtns(); $('sec').textContent = '圓滿'; $('rec').textContent = ''; $('bar').style.width = '100%'; $('cnt').textContent = '圓滿'; $('of').textContent = ''; beads(1, 1); for (const li of $('outline').children) li.classList.remove('cur'); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none' }
 function curSection() { return state === 'idle' || !tl.length ? -1 : (cursor() || tl[0]) }
 async function playFrom(si, offset) {
-  if (!Object.keys(bufs).length) return;
+  if (!hasAudio()) return;
   $('readcue').hidden = true;
   // unlock the audio element inside the tap (iOS), before anything async
   if (!unlocked) { if (!AUD.src) AUD.src = SILENT; AUD.play().then(() => { unlocked = true }).catch(() => {}) }
   if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
   si = fwd(Math.max(0, si)); if (si < 0) return finish();
+  if (M.sections[si].kind === 'sit') return startSit(si);
   stopAll();
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}
   let m = null;
@@ -702,7 +802,8 @@ async function playFrom(si, offset) {
     liveRate = G.prate; const lay = layout(buildRuns(si), ctx.currentTime + 0.15, liveRate);
     nodes = place(ctx, lay); tl = lay.tl; tEnd = lay.end; state = 'play';
   }
-  marks = M.sections.map((s, i) => s.kind === 'read' ? { si: i, t: (tl.find(e => e.si > i) || { at: tEnd }).at } : null).filter(Boolean);
+  // stops for reading steps and sits: at the start of the silence (GAP) the plan leaves before the next section
+  marks = M.sections.map((s, i) => s.kind === 'read' || s.kind === 'sit' ? { si: i, sit: s.kind === 'sit', t: (e => e ? e.at - (e.gap ? GAP - 0.1 : 0) : tEnd)(tl.find(e => e.si > i)) } : null).filter(Boolean);
   startPos = now();
   setBtns(); wake(true); frame(); posState();
   if ('mediaSession' in navigator) {
@@ -713,6 +814,7 @@ async function playFrom(si, offset) {
   }
 }
 async function go() {
+  if (state === 'sit') return endSit();
   if (state === 'idle') { const r = resumeSi; resumeSi = -1; return playFrom(r >= 0 ? r : M.order[0] ?? 0) }
   if (state === 'play') {
     state = 'pause';
@@ -742,6 +844,7 @@ function countsChanged() {
   clearTimeout(replanT); replanT = setTimeout(replan, 700);
 }
 function prev() {
+  if (state === 'sit') { const p = back(S.si - 1); return p >= 0 ? playFrom(p) : startSit(S.si) }
   const c = curSection();
   if (c === -1) return playFrom(0);
   // within the first 3 s of a section: go to the previous one; otherwise restart this one
@@ -749,6 +852,7 @@ function prev() {
   playFrom(now() - first.at < 3 ? Math.max(0, back(c.si - 1)) : c.si);
 }
 function next() {
+  if (state === 'sit') return endSit();
   const c = curSection();
   if (c === -1) return playFrom(M.order[1] ?? 0);
   const n = fwd(c.si + 1);
@@ -786,7 +890,7 @@ async function practiceManifest(id, k, hd) { // k: ritual item key (prefixes ids
 function readBlocks(secs, id) {
   const out = [];
   secs.forEach((s, i) => {
-    if (s.file) { out.push(s); return }
+    if (s.file || s.kind === 'sit') { out.push(s); return }
     const b = out[out.length - 1];
     if (b && b.kind === 'read' && b.b === i - 1) { b.b = i; b.pid = `${id}~${b.a}-${i}`; if (!b.label.split('・').includes(s.label)) b.label += '・' + s.label; b.notes = b.notes && s.kind === 'note'; b.text += '\n' + s.text; return }
     out.push({ id: 'r' + i, kind: 'read', label: s.label, a: i, b: i, pid: `${id}~${i}-${i}`, notes: s.kind === 'note', text: s.text });
@@ -854,7 +958,8 @@ async function player(id) {
     if (row) requestAnimationFrame(() => row.closest('li').scrollIntoView({ block: 'center' }));
   }
   showNotes($('pnotes'), isSeq ? M.seq.items.filter(it => it.p).map(it => it.p) : [id]);
-  const total = M.sections.reduce((t, s) => t + (s.kind === 'text' || s.kind === 'read' ? 0 : s.end - s.start), 0);
+  const total = M.sections.reduce((t, s) => t + (s.kind === 'text' || s.kind === 'read' || s.kind === 'sit' ? 0 : s.end - s.start), 0);
+  if (M.sections.some(s => s.kind === 'sit')) loadSnd().catch(() => {});
   await getCtx(total > 2400 ? 16000 : total > 900 ? (hd ? 32000 : 24000) : 0);
   const paths = [...new Set(Object.values(M.files))], dec = {};
   for (const [n, path] of paths.entries()) {

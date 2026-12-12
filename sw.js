@@ -2,7 +2,8 @@
 importScripts('version.js');
 const VERSION = 'v' + self.APP_VERSION;
 const SHELL = ['./', 'index.html', 'version.js', 'app.js', 'counter.js', 'manifest.webmanifest', 'practices.json', 'rituals.json', 'notes.json', 'img/thangka.json', 't2s.js', 'lib/tibetan-date.js', 'lib/tib-days.js',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
+  'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
+  'sounds/bell1.mp3', 'sounds/bell3.mp3', 'sounds/silence.mp3'];
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     // auto-update off (set on the 說明 page): keep the installed version unless the user asked for this check
