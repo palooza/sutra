@@ -1,6 +1,6 @@
 {
 const $ = id => document.getElementById(id);
-const PUN = '，。、！？；：', XF = 0.04, RATES = [1, 0.9, 0.8];
+const PUN = '，。、！？；：', XF = 0.04, PMIN = 0.5, PMAX = 2, PSTEP = 0.05;
 let LIST = [], RIT = [], M = null, PID = '', ctx = null, bufs = {}, nodes = [], tl = [], raf = 0, state = 'idle', tEnd = 0, lastKey = '', lastLine = -1;
 
 // ---------- settings ----------
@@ -28,7 +28,7 @@ function migrateV1(s) { // v1 kept one record per practice: paw:<id> = {startAt,
 function normG(s) {
   const counts = {};
   if (s.counts && typeof s.counts === 'object') for (const [p, c] of Object.entries(s.counts)) if (c && typeof c === 'object') counts[p] = { ...c };
-  return { v: SV, script: s.script === 's' ? 's' : 't', caps: s.caps !== false, view: s.view === 'img' ? 'img' : 'cap', wview: ['cap', 'img'].includes(s.wview) ? s.wview : 'both', awake: s.awake !== false, prate: RATES.includes(+s.prate) ? +s.prate : 1, rspeed: Math.max(60, Math.min(360, +s.rspeed || 150)), rmode: s.rmode === 'plain' ? 'plain' : 'guide', upd: typeof s.upd === 'boolean' ? s.upd : null, tab: TABS.includes(s.tab) ? s.tab : '',
+  return { v: SV, script: s.script === 's' ? 's' : 't', caps: true, view: s.view === 'img' ? 'img' : 'cap', wview: ['cap', 'img'].includes(s.wview) ? s.wview : 'both', awake: s.awake !== false, prate: +s.prate >= PMIN && +s.prate <= PMAX ? Math.round(+s.prate / PSTEP) * PSTEP : 1, rspeed: Math.max(60, Math.min(360, +s.rspeed || 150)), rmode: s.rmode === 'plain' ? 'plain' : 'guide', upd: typeof s.upd === 'boolean' ? s.upd : null, tab: TABS.includes(s.tab) ? s.tab : '',
     favs: Array.isArray(s.favs) ? [...new Set(s.favs.filter(x => typeof x === 'string'))] : [], counts,
     hd: Array.isArray(s.hd) ? [...new Set(s.hd.filter(x => typeof x === 'string'))] : [], // practice or 'seq:<id>' ids that play the HD recordings
     seqs: Array.isArray(s.seqs) ? s.seqs.filter(q => q && typeof q.id === 'string' && /^u/.test(q.id)).map(q => ({ id: q.id, title: String(q.title || '我的儀軌'),
@@ -413,7 +413,7 @@ function setArt(pid) {
   artPid = pid;
   const k = imgOf(pid), v = WIDE.matches ? G.wview : G.view;
   const img = !!k && v !== 'cap', cap = !img || v === 'both', card = $('cap').closest('.card'), was = card.className;
-  $('art').hidden = !img; $('cap').parentNode.hidden = !cap; $('capmode').hidden = !cap; card.classList.toggle('split', img && cap);
+  $('art').hidden = !img; $('cap').parentNode.hidden = !cap; card.classList.toggle('split', img && cap);
   for (const b of $('viewmode').children) b.setAttribute('aria-pressed', String(b.dataset.v === 'img' ? img : cap));
   if (card.className !== was) recenter();
   if (k && $('art').dataset.k !== k) {
@@ -752,9 +752,10 @@ function next() {
   playFrom(n);
 }
 function ui() {
-  outline(); $('cap').classList.toggle('off', !G.caps);
-  for (const b of $('capmode').children) b.setAttribute('aria-pressed', String((b.dataset.v === 'on') === G.caps));
-  $('prate').textContent = G.prate === 1 ? '常速' : G.prate + ' 倍速'; $('prate').setAttribute('aria-pressed', String(G.prate !== 1)); $('prate').setAttribute('aria-label', G.prate === 1 ? '播放速度：常速' : `播放速度：${G.prate} 倍速`);
+  outline();
+  const pr = +G.prate.toFixed(2), pl = pr === 1 ? '常速' : pr + ' 倍速';
+  $('prate').textContent = pl; $('pspd').classList.toggle('on', pr !== 1); $('prate').setAttribute('aria-label', `播放速度：${pl}，點一下回到常速`);
+  $('slower').disabled = pr <= PMIN; $('faster').disabled = pr >= PMAX;
   $('awake').setAttribute('aria-pressed', String(G.awake)); $('awake').hidden = !('wakeLock' in navigator);
   $('hd').hidden = !!self.BUNDLED || !(M && M.hasHd); $('hd').setAttribute('aria-pressed', String(!!(M && M.hd))); $('hd').dataset.tip = M && M.hd ? '高清音質' : '標準音質';
   const f = isFav(PID); $('pstar').textContent = f ? '★' : '☆'; $('pstar').setAttribute('aria-pressed', String(f));
@@ -1106,7 +1107,7 @@ $('outline').onclick = e => {
 $('outline').onchange = e => { const id = e.target.dataset.c; if (id) setCount(id, e.target.value) };
 addEventListener('keydown', e => {
   if ($('player').hidden || e.target.tagName === 'INPUT') return;
-  if (e.code === 'Space') { e.preventDefault(); go() } else if (e.key === 'ArrowLeft') prev(); else if (e.key === 'ArrowRight') next();
+  if (e.code === 'Space') { e.preventDefault(); go() } else if (e.key === 'ArrowLeft') prev(); else if (e.key === 'ArrowRight') next(); else if (e.key === '<') setRate(G.prate - PSTEP); else if (e.key === '>') setRate(G.prate + PSTEP);
 });
 $('viewmode').onclick = e => {
   const v = e.target.dataset.v; if (!v) return;
@@ -1122,12 +1123,18 @@ $('art').onclick = () => zoom($('art').dataset.k);
 $('rart').onclick = () => zoom(imgOf(R.id));
 $('zoom').onclick = e => { if (!e.target.closest('a')) $('zoom').hidden = true };
 addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('zoom').hidden) $('zoom').hidden = true; else setFull(false) });
-$('capmode').onclick = e => { const v = e.target.dataset.v; if (v) { G.caps = v === 'on'; ui() } };
-// speed: tap to step through RATES. The audio element changes at once; live mode restarts the section at the new speed.
-$('prate').onclick = () => {
-  G.prate = RATES[(RATES.indexOf(G.prate) + 1) % RATES.length]; ui(); applyRate(); posState(); tipFlash($('prate'));
-  if (mode === 'live' && state !== 'idle') { const c = curSection(), was = state; if (c !== -1) playFrom(c.si).then(() => { if (was === 'pause') go() }) }
-};
+// speed: ‹ › step by 0.05 (as YouTube's custom speed) from 0.5 to 2; the middle resets to 常速.
+// The audio element changes at once; live mode restarts the section at the new speed once the taps settle.
+let rateT = 0;
+function setRate(v) {
+  v = Math.max(PMIN, Math.min(PMAX, Math.round(v / PSTEP) * PSTEP));
+  if (v === G.prate) return; G.prate = v; ui(); applyRate(); posState();
+  clearTimeout(rateT);
+  if (mode === 'live' && state !== 'idle') rateT = setTimeout(() => { const c = curSection(), was = state; if (c !== -1) playFrom(c.si).then(() => { if (was === 'pause') go() }) }, 700);
+}
+$('slower').onclick = () => setRate(G.prate - PSTEP);
+$('faster').onclick = () => setRate(G.prate + PSTEP);
+$('prate').onclick = () => setRate(1);
 $('awake').onclick = () => { G.awake = !G.awake; ui(); wake(G.awake); tipFlash($('awake')) };
 // HD: per practice or ritual. The HD files download only when it is turned on (the service worker keeps them for offline use).
 const useHd = id => !self.BUNDLED && G.hd.includes(id);
