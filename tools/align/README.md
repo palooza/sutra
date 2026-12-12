@@ -69,6 +69,10 @@ a quarter of a round. A matching count is not proof: read the greedy letters ove
 breaths (does the whole mantra appear once or several times?) and run `count_rounds` before
 trusting a period. Fixed by `recipes/lvdumu.py`.
 
+`roundcheck.py <cache root>` runs that check over every chant in the library (letters heard per
+cut against the letters of the text) and `--peek` prints the letters for a stretch. Library pass
+of 2026-12-12: all other counts hold; only 煨桑 三字總持咒 rounds 2 and 3 were one syllable late.
+
 The offset is mostly the distance between where the old cut was put (a breath) and the first syllable.
 
 ## Partial text: `spot` on 超度懺悔 (2026-12-12)
