@@ -217,7 +217,7 @@ function buzz(p) {
 }
 function tap(px, py) {
   if (inRound(G.cn) === goal() && G.cn > 0) fadeFig = { F: figOf(round(G.cn)), lit: goal(), at: performance.now() };
-  G.cn++; G.ctot++; save();
+  G.cn++; save();
   const n = G.cn, i = inRound(n) - 1, F = figOf(round(n)), p = F.pts[i], now = performance.now();
   if (px != null) { const b = cv.getBoundingClientRect(); fx.push({ kind: 'fly', i, fig: F, x0: (px - b.left) * dpr, y0: (py - b.top) * dpr, x1: X(p), y1: Y(p), at: now, dur: 420 }) }
   const done = i + 1 === goal();
@@ -226,13 +226,12 @@ function tap(px, py) {
   else buzz(9);
   text();
 }
-function undo() { if (G.cn > 0) { G.cn--; G.ctot = Math.max(0, G.ctot - 1); save(); fadeFig = null; bloomAt = 0; text() } }
+function undo() { if (G.cn > 0) { G.cn--; save(); fadeFig = null; bloomAt = 0; text() } }
 function text() {
   const n = G.cn, r = round(n), lit = inRound(n), done = lit === goal() && n > 0;
   $('cnum').textContent = n.toLocaleString();
   $('cfig').textContent = done ? `${figOf(r).name}・圓滿` : '';
   $('cin').textContent = n ? `第 ${r + 1} 圈　${lit} / ${goal()}` : `一圈 ${goal()}`;
-  $('ctot').textContent = G.ctot > n ? `累計 ${G.ctot.toLocaleString()}` : '';
   $('cminus').disabled = !n;
   for (const b of $('cgoal').children) b.setAttribute('aria-pressed', String(+b.dataset.g === goal()));
   $('creset').textContent = armReset ? '確定歸零？' : '歸零'; $('creset').classList.toggle('arm', !!armReset); $('creset').disabled = !n;
@@ -265,7 +264,7 @@ function fit() { // the pane fills the screen between the top bar and the tab ba
   size();
 }
 function show(g, saveG) {
-  G = g; save = saveG; if (!(G.cn >= 0)) G.cn = 0; if (!(G.ctot >= G.cn)) G.ctot = G.cn;
+  G = g; save = saveG; if (!(G.cn >= 0)) G.cn = 0;
   if (!cv) init();
   on = true; fit(); text(); wake(true);
   if (!raf) raf = requestAnimationFrame(frame);

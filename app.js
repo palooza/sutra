@@ -29,8 +29,8 @@ function normG(s) {
   const counts = {};
   if (s.counts && typeof s.counts === 'object') for (const [p, c] of Object.entries(s.counts)) if (c && typeof c === 'object') counts[p] = { ...c };
   return { v: SV, script: s.script === 's' ? 's' : 't', caps: true, view: s.view === 'img' ? 'img' : 'cap', wview: ['cap', 'img'].includes(s.wview) ? s.wview : 'both', awake: s.awake !== false, prate: +s.prate >= PMIN && +s.prate <= PMAX ? Math.round(+s.prate / PSTEP) * PSTEP : 1, rspeed: Math.max(60, Math.min(360, +s.rspeed || 150)), rmode: s.rmode === 'plain' ? 'plain' : 'guide', upd: typeof s.upd === 'boolean' ? s.upd : null, sitImg: typeof s.sitImg === 'string' ? s.sitImg : '',
-    // 計數: current count, lifetime total, round size
-    cn: Math.max(0, s.cn | 0), ctot: Math.max(s.cn | 0, s.ctot | 0), cgoal: s.cgoal === 21 ? 21 : 108, cpat: typeof s.cpat === 'string' ? s.cpat : '', tab: TABS.includes(s.tab) ? s.tab : '',
+    // 計數: current count, round size, pattern
+    cn: Math.max(0, s.cn | 0), cgoal: s.cgoal === 21 ? 21 : 108, cpat: typeof s.cpat === 'string' ? s.cpat : '', tab: TABS.includes(s.tab) ? s.tab : '',
     favs: Array.isArray(s.favs) ? [...new Set(s.favs.filter(x => typeof x === 'string'))] : [], counts,
     hd: Array.isArray(s.hd) ? [...new Set(s.hd.filter(x => typeof x === 'string'))] : [], // practice or 'seq:<id>' ids that play the HD recordings
     seqs: Array.isArray(s.seqs) ? s.seqs.filter(q => q && typeof q.id === 'string' && /^u/.test(q.id)).map(q => ({ id: q.id, title: String(q.title || '我的儀軌'),
@@ -57,7 +57,7 @@ async function importG(file) {
   G.favs = [...new Set([...n.favs, ...G.favs])]; G.hd = [...new Set([...n.hd, ...G.hd])];
   for (const [p, c] of Object.entries(n.counts)) G.counts[p] = { ...(G.counts[p] || {}), ...c };
   for (const k of ['script', 'caps', 'view', 'awake', 'prate', 'rspeed', 'rmode', 'sitImg']) G[k] = n[k];
-  if (n.ctot > G.ctot) { G.cn = n.cn; G.ctot = n.ctot; G.cgoal = n.cgoal; G.cpat = n.cpat }
+  if (n.cn > G.cn) { G.cn = n.cn; G.cgoal = n.cgoal; G.cpat = n.cpat }
   saveG(); $('bakmsg').textContent = `已還原：常用 ${n.favs.length} 項、我的儀軌 ${n.seqs.length} 個。`; setTimeout(() => location.reload(), 900);
 }
 function pruneToList() {
