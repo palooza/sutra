@@ -233,10 +233,18 @@ li.grp .row{grid-template-columns:minmax(0,1fr) 28px;min-height:44px;padding:8px
 li.grp .nm{font:700 17px/1.3 var(--serif);color:var(--gold2)}
 li.in .row{padding-left:14px}
 li.grp{flex-wrap:nowrap;gap:4px}
-.skp{flex:none;width:40px;height:40px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;border:1px solid var(--gold);background:#e7a92f1a;color:var(--gold2)}
-.skp::before{content:"";width:20px;height:20px;background:currentColor;-webkit-mask:var(--spk) center/contain no-repeat;mask:var(--spk) center/contain no-repeat}
-.skp{--spk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8v4h3l4 3.5v-11L6 8z' fill='black'/%3E%3Cpath d='M13 7.5a3.5 3.5 0 0 1 0 5M15.5 5a7 7 0 0 1 0 10'/%3E%3C/svg%3E")}
-.skp[aria-pressed=false]{border-color:var(--line);background:transparent;color:var(--dim);--spk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8v4h3l4 3.5v-11L6 8z' fill='black'/%3E%3Cpath d='M13 7.5l5 5M18 7.5l-5 5'/%3E%3C/svg%3E")}
+.skp{flex:none;width:40px;height:40px;min-height:0;padding:0;margin-right:2px;border-radius:50%;display:grid;place-items:center;border:1px solid transparent;background:transparent;color:var(--dim);opacity:.75}
+.skp::before{content:"";width:18px;height:18px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M2.5 4.5l7 5.5-7 5.5zM9.5 4.5l7 5.5-7 5.5z'/%3E%3Crect x='16' y='4.5' width='2' height='11' rx='.6'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20'%3E%3Cpath d='M2.5 4.5l7 5.5-7 5.5zM9.5 4.5l7 5.5-7 5.5z'/%3E%3Crect x='16' y='4.5' width='2' height='11' rx='.6'/%3E%3C/svg%3E") center/contain no-repeat}
+.skp:hover{opacity:1;border-color:var(--line)}
+.skp[aria-pressed=true]{opacity:1;background:var(--gold2);border-color:var(--gold2);color:#1b1630}
+li:has(>.skp)>.row{flex:1 1 0;min-width:0}
+li:has(>.skp)>.ctl{flex-basis:100%}
+li.skip .no{visibility:hidden}
+/* tap the captions to pause / resume: a short ❚❚ / ▶ flash in the middle; paused captions dim */
+.win.tap{cursor:pointer;-webkit-tap-highlight-color:transparent}
+.tapi{position:absolute;left:50%;top:50%;width:64px;height:64px;margin:-32px 0 0 -32px;border-radius:50%;background:#1b1630b3;color:#fff;display:grid;place-items:center;font-size:24px;opacity:0;pointer-events:none;transform:scale(.8);transition:opacity .5s,transform .5s}
+.tapi.on{opacity:1;transform:scale(1);transition:none}
+.card.paused .cap{opacity:.55;transition:opacity .2s}
 li.skip .nm{color:var(--dim);opacity:.7}
 li.skip .row{cursor:default}
 li.skip .row:hover{background:transparent}
@@ -479,7 +487,7 @@ li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
       </div>
       <div class="card">
         <div class="lab"><span id="sec">載入中</span><span id="rec"></span><button id="fsb" aria-label="全螢幕" title="全螢幕"><svg class="o" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M1.5 5.5v-4h4M10.5 1.5h4v4M14.5 10.5v4h-4M5.5 14.5h-4v-4"/></svg><svg class="x" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M5.5 1.5v4h-4M14.5 5.5h-4v-4M10.5 14.5v-4h4M1.5 10.5h4v4"/></svg></button></div>
-        <div class="win"><div class="cap" id="cap"></div></div>
+        <div class="win" id="win"><div class="cap" id="cap"></div><div class="tapi" id="tapi" aria-hidden="true"></div></div>
         <button class="art" id="art" hidden aria-label="放大佛像"><img id="artimg" alt=""><span class="artname" id="artname"></span></button><button class="link artpick" id="artpick" hidden>選擇聖像</button>
         <div class="bar"><b id="bar"></b></div>
       </div>

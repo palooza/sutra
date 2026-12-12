@@ -474,31 +474,36 @@ function setFull(on) {
 const fmt = d => { d = Math.round(d); return `${Math.floor(d / 60)}:${String(d % 60).padStart(2, '0')}` };
 function outline() {
   let h = '', g = null, n = 0;
-  const seq = !!M.seq, skb = (gi, name) => seq ? `<button class="skp" data-skip="${gi}" aria-pressed="${!SKIP.has(String(gi))}" aria-label="${SKIP.has(String(gi)) ? `本次略過「${esc(name)}」，點一下恢復` : `本次播放「${esc(name)}」，點一下略過`}"></button>` : '';
+  // ⏭ 本次略過 (rituals only): sits right of the title on every item header and every section row; pressed = skipped
+  const seq = !!M.seq, skb = (key, name) => { if (!seq) return ''; const on = SKIP.has(String(key));
+    return `<button class="skp" data-skip="${esc(String(key))}" aria-pressed="${on}" aria-label="${on ? `已略過「${esc(name)}」，點一下恢復` : `本次略過「${esc(name)}」`}" data-tip="${on ? '恢復播放' : '本次略過'}"></button>` };
+  const sk = '<small>本次略過</small>';
   M.sections.forEach((s, i) => {
     if (s.kind === 'text') { h += `<li class="txt"><span class="nm">${esc(s.label)}<small>尚無錄音，播放時略過</small></span></li>`; g = null; return }
-    if (skipped(s)) { // a skipped item: only its header, dimmed, with the toggle to bring it back
-      if (s.gi !== g) { g = s.gi; h += `<li class="grp skip${s.group ? '' : ' one'}">${skb(s.gi, s.group || s.label)}<span class="row"><span class="nm">${esc(s.group || s.label)}<small>本次略過</small></span></span></li>` }
+    if (seq && s.gi != null && SKIP.has(String(s.gi))) { // a skipped item: only its header, dimmed, with ⏭ to bring it back
+      if (s.gi !== g) { g = s.gi; h += `<li class="grp skip"><span class="row"><span class="nm">${esc(s.group || s.label)}${sk}</span></span>${skb(s.gi, s.group || s.label)}</li>` }
       return }
-    if (s.group && s.gi !== g) { g = s.gi; h += `<li class="grp">${skb(s.gi, s.group)}<button class="row" data-s="${i}" aria-label="從「${esc(s.group)}」開始播放"><span class="nm">${esc(s.group)}</span><span class="pl">▶</span></button></li>` }
+    if (s.group && s.gi !== g) { g = s.gi; h += `<li class="grp"><button class="row" data-s="${i}" aria-label="從「${esc(s.group)}」開始播放"><span class="nm">${esc(s.group)}</span><span class="pl">▶</span></button>${skb(s.gi, s.group)}</li>` }
+    const own = s.group ? s.id : s.gi, off = seq && SKIP.has(String(own)), cls = [s.group && 'in', off && 'skip'].filter(Boolean).join(' ');
+    if (s.kind === 'read') { h += `<li class="read grp${s.group ? ' in' : ''}${off ? ' skip' : ''}"><span class="row"><span class="no">📖</span><span class="nm">${esc(s.label)}${off ? sk : '<small>閱讀・播放到這裡會暫停</small>'}</span>${off ? '' : `<button class="openread" data-read="${i}">開啟閱讀</button>`}</span>${skb(own, s.label)}</li>`; return }
+    if (off) { h += `<li data-i="${i}" class="${cls}"><span class="row"><span class="no"></span><span class="nm">${esc(s.label)}${sk}</span><span></span></span>${skb(own, s.label)}</li>`; return }
     if (s.kind === 'sit') { const m = countOf(s); n++;
-      h += `<li data-i="${i}"${s.group ? ' class="in"' : ''}><button class="row" data-s="${i}" aria-label="從「${esc(s.label)}」開始"><span class="no">${n}</span><span class="nm">${esc(s.label)}<small>${m ? `定時 ${m} 分` : '不定時'}</small></span><span class="pl">▶</span></button>
+      h += `<li data-i="${i}"${cls ? ` class="${cls}"` : ''}><button class="row" data-s="${i}" aria-label="從「${esc(s.label)}」開始"><span class="no">${n}</span><span class="nm">${esc(s.label)}<small>${m ? `定時 ${m} 分` : '不定時'}</small></span><span class="pl">▶</span></button>${skb(own, s.label)}
       <span class="ctl"><span class="presets">${[0, 10, 15, 20, 40, 60].map(v => `<button data-p="${v}" data-c="${s.id}" aria-pressed="${m === v}">${v || '不定時'}</button>`).join('')}</span><input type="number" inputmode="numeric" min="1" max="${SITMAX}" value="${m || ''}" placeholder="—" data-c="${s.id}" aria-label="打坐分鐘數"> 分</span></li>`; return }
-    if (s.kind === 'read') { h += `<li class="read grp${s.group ? ' in' : ''}">${s.group ? '' : skb(s.gi, s.label)}<span class="row"><span class="no">📖</span><span class="nm">${esc(s.label)}<small>閱讀・播放到這裡會暫停</small></span><button class="openread" data-read="${i}">開啟閱讀</button></span></li>`; return }
     n++;
-    h += `<li data-i="${i}"${s.group ? ' class="in"' : ''}>
+    h += `<li data-i="${i}"${cls ? ` class="${cls}"` : ''}>
     <button class="row" data-s="${i}" aria-label="從「${esc(s.label)}」開始播放"><span class="no">${n}</span>
-    <span class="nm">${esc(s.label)}<small>${s.free ? `盡力念誦・${fmt(s.end - s.start)}` : s.kind === 'chant' ? `錄音 ${s.cuts.length} 遍・本次 ${countOf(s)} 遍` : fmt(s.end - s.start)}</small></span><span class="pl">▶</span></button>
+    <span class="nm">${esc(s.label)}<small>${s.free ? `盡力念誦・${fmt(s.end - s.start)}` : s.kind === 'chant' ? `錄音 ${s.cuts.length} 遍・本次 ${countOf(s)} 遍` : fmt(s.end - s.start)}</small></span><span class="pl">▶</span></button>${skb(own, s.label)}
     ${s.kind === 'chant' && !s.free ? `<span class="ctl"><span class="presets">${[...new Set(s.count === s.cuts.length ? [s.count, 7, 21, 108] : [s.count, s.cuts.length, 7, 21, 108])].map(n => `<button data-p="${n}" data-c="${s.id}" aria-pressed="${countOf(s) === n}"${n === s.count ? ' title="預設遍數"' : ''}>${n === s.count && s.count === s.cuts.length ? '原 ' + n : n}</button>`).join('')}</span><input type="number" inputmode="numeric" min="1" max="1080" value="${countOf(s)}" data-c="${s.id}" aria-label="${esc(s.label)}次數"> 遍</span>` : ''}</li>`;
   });
   $('outline').innerHTML = h || '<li class="txt"><span class="nm">還沒有內容。點上方「編輯」加入練習。</span></li>';
 }
 // playable sections (text-only items are skipped)
-// 本次略過: in a ritual, any item can be skipped for now (kept for this browser session only, cleared on the next visit)
+// 本次略過: in a ritual, any item or any section of an item can be skipped for now (kept for this browser session only, cleared on the next visit)
 let SKIP = new Set();
 const skipKey = () => 'paw:skip:' + PID;
 function loadSkip() { SKIP = new Set(); if (!PID.startsWith('seq:')) return; try { SKIP = new Set(JSON.parse(sessionStorage.getItem(skipKey()) || '[]')) } catch (e) {} }
-const skipped = s => s && s.gi != null && SKIP.has(String(s.gi));
+const skipped = s => !!s && SKIP.size > 0 && ((s.gi != null && SKIP.has(String(s.gi))) || (s.group && SKIP.has(s.id))); // a whole ritual item (gi) or one of its sections (id)
 function toggleSkip(gi) {
   if (SKIP.has(gi)) SKIP.delete(gi); else SKIP.add(gi);
   try { sessionStorage.setItem(skipKey(), JSON.stringify([...SKIP])) } catch (e) {}
@@ -803,6 +808,7 @@ function setBtns() {
   $('go').disabled = !ready;
   $('go').innerHTML = !ready ? $('go').innerHTML : state === 'sit' ? '■ 結束打坐' : state === 'play' ? '❚❚ 暫停' : state === 'pause' ? '▶ 繼續' : '▶ 開始';
   $('stop').disabled = state === 'idle'; $('prev').disabled = !ready; $('next').disabled = !ready;
+  $('win').classList.toggle('tap', state === 'play' || state === 'pause'); $('cap').closest('.card').classList.toggle('paused', state === 'pause');
 }
 function finish(user) {
   const m = !user && marks.find(m => !m.done && m.t >= tEnd - 0.1); // the ritual ends with a reading step
@@ -1281,6 +1287,12 @@ $('viewmode').onclick = e => {
 };
 WIDE.addEventListener('change', () => { if (!$('player').hidden) setArt(artPid || PID) });
 $('fsb').onclick = () => setFull(!document.body.classList.contains('full'));
+// tap the captions to pause / resume while playing (⛶ sits outside them, in the label row)
+$('win').onclick = () => {
+  if (state !== 'play' && state !== 'pause') return;
+  const t = $('tapi'); t.textContent = state === 'play' ? '❚❚' : '▶'; t.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => t.classList.remove('on')));
+  go();
+};
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) setFull(false) });
 addEventListener('resize', () => { if (document.body.classList.contains('full') || $('cap').closest('.card').classList.contains('split')) recenter() });
 $('art').onclick = () => zoom($('art').dataset.k);
