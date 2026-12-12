@@ -300,7 +300,7 @@ li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
 .openread{min-height:36px;padding:0 12px;font-size:14px}
 .readcue{margin:10px 0;padding:12px 16px;border:1px dashed #4b66b8;border-radius:14px;background:#2f4fa022}.readcue p{margin:0 0 8px;color:#d5ddf5}.readcue .play{margin:0;justify-content:flex-start}
 [hidden]{display:none!important}
-#about p{line-height:1.8}#about .guide{padding-left:1.2em;line-height:1.8}#about .guide li{display:list-item;margin-bottom:6px;border:0;padding:0;background:none}#about .guide li b{display:inline;margin:0;padding:0;font-size:inherit;color:var(--gold2)}#about h2{margin-top:26px}
+#about p,#settings p{line-height:1.8}#about .guide{padding-left:1.2em;line-height:1.8}#about .guide li{display:list-item;margin-bottom:6px;border:0;padding:0;background:none}#about .guide li b{display:inline;margin:0;padding:0;font-size:inherit;color:var(--gold2)}#about h2,#settings h2{margin-top:26px}
 .chk{display:inline-flex;align-items:center;gap:6px;margin-right:6px;cursor:pointer}.chk input{width:18px;height:18px;accent-color:var(--gold)}
 .bak{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:18px 0 4px}.bak button{min-height:36px;padding:0 12px;font-size:14px;color:var(--dim)}
 .notes{margin:22px 0 18px;border:1px solid var(--line);border-radius:14px;background:#ffffff08}
@@ -334,7 +334,8 @@ li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
     <button class="back" id="back" hidden>← 返回</button><span class="sp"></span>
     <button class="tb" id="upd" hidden data-tip="有新版本，點一下更新" aria-label="有新版本，點一下更新"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M16 10a6 6 0 1 1-2-4.5"/><path d="M15 2.5v3.6h-3.6"/></svg></button>
     <button class="tb" id="offi" data-tip="正在下載，以便離線使用" aria-label="正在下載，以便離線使用"><svg width="22" height="22" viewBox="0 0 22 22" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 17h10a4 4 0 0 0 .6-7.95A5.5 5.5 0 0 0 6 9.5 3.75 3.75 0 0 0 6 17z"/><path id="offmark" d="M11 10v5m-2.2-2.2L11 15l2.2-2.2"/></svg></button>
-    <button class="tb" id="infob" data-tip="說明・版本・備份" aria-label="說明"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5"/><circle cx="10" cy="6.2" r=".6" fill="currentColor"/></svg></button>
+    <button class="tb" id="setb" data-tip="設定" aria-label="設定"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg></button>
+    <button class="tb" id="infob" data-tip="說明" aria-label="說明"><svg width="20" height="20" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true"><circle cx="10" cy="10" r="7.5"/><path d="M10 9v5"/><circle cx="10" cy="6.2" r=".6" fill="currentColor"/></svg></button>
     <span class="lang" role="group" aria-label="文字"><button data-sc="t" aria-pressed="true">繁</button><button data-sc="s" aria-pressed="false">简</button></span>
   </div>
   <section id="home">
@@ -408,15 +409,21 @@ li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
       <li><b>藏曆</b>：顯示今天的藏曆日期、龍王日和節日，點日期看詳細。</li>
       <li><b>計數</b>：點畫面任意處計數一遍，光點一圈下來會排成吉祥圖案（壇城、生命之花、吉祥結、金剛杵、法輪、蓮花、喜旋三角）。一圈可選 21 或 108；「圖案」可選每圈輪替，或固定一種圖案；歸零要連按兩下。</li>
       <li><b>播放</b>：鎖定螢幕後仍會繼續播放，可在鎖定畫面暫停或切換段落。電腦上可用鍵盤：空白鍵暫停／繼續，← → 上一段／下一段。</li>
-      <li><b>離線與更新</b>：右上角雲朵表示是否已全部下載；有新版本時會出現 ↻，點一下更新。更新不會清除你的設定。關掉下方的「自動檢查更新」就會停在目前的版本，需要時再按「立即檢查」。</li>
+      <li><b>離線與更新</b>：右上角雲朵表示是否已全部下載；有新版本時會出現 ↻，點一下更新。更新不會清除你的設定。在 ⚙ 設定關掉「自動檢查更新」就會停在目前的版本，需要時再按「立即檢查」。</li>
+      <li><b>備份與還原</b>（⚙ 設定）：「備份設定」會把常用、我的儀軌、遍數和偏好存成一個小檔案（手機上會打開分享選單，可以存到「檔案」或傳給自己）。「還原備份」讀回這個檔案，並<b>合併</b>到目前的設定：不會刪掉手機上已有的內容。換手機、或從 Safari 搬到主畫面 App 時可以用。檔案只在你手上，不經過任何伺服器。</li>
       <li><b>iPhone</b>：請一律從主畫面的圖示打開。Safari 分頁和主畫面 App 的設定是分開存放的；刪掉主畫面圖示再加回來，設定也會重新開始。</li>
     </ul>
+  </section>
+
+  <section id="settings" hidden>
+    <h1>設定</h1>
+    <h2>文字</h2>
+    <p class="bak"><span class="lang" role="group" aria-label="文字"><button data-sc="t" aria-pressed="true">繁</button><button data-sc="s" aria-pressed="false">简</button></span></p>
     <div id="updsec">
     <h2>更新</h2>
     <p class="bak"><label class="chk"><input type="checkbox" id="autoupd"> 自動檢查更新</label><button id="updnow">立即檢查</button><span class="tiny" id="updmsg"></span></p>
     </div>
-    <h2>進階：備份與還原</h2>
-    <p>「備份設定」會把常用、我的儀軌、遍數和偏好存成一個小檔案（手機上會打開分享選單，可以存到「檔案」或傳給自己）。「還原備份」讀回這個檔案，並<b>合併</b>到目前的設定：不會刪掉手機上已有的內容。換手機、或從 Safari 搬到主畫面 App 時可以用。檔案只在你手上，不經過任何伺服器。</p>
+    <h2>備份與還原</h2>
     <p class="bak"><button id="bakout">備份設定</button><button id="bakin">還原備份</button><input type="file" id="bakfile" accept="application/json,.json" hidden><span class="tiny" id="bakmsg"></span></p>
   </section>
 
