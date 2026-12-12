@@ -7,7 +7,7 @@ let LIST = [], RIT = [], M = null, PID = '', ctx = null, bufs = {}, nodes = [], 
 // One versioned record in localStorage. Everything is keyed by stable practice / section ids,
 // chant counts are stored only when they differ from the recording, and anything that no longer
 // matches the current practices is dropped when it is loaded.
-const SKEY = 'paw:settings', SV = 2, TABS = ['fav', 'all', 'seq', 'cal'];
+const SKEY = 'paw:settings', SV = 2, TABS = ['fav', 'all', 'seq', 'cal', 'cnt'];
 const G = loadG();
 function loadG() {
   let s = null;
@@ -28,7 +28,9 @@ function migrateV1(s) { // v1 kept one record per practice: paw:<id> = {startAt,
 function normG(s) {
   const counts = {};
   if (s.counts && typeof s.counts === 'object') for (const [p, c] of Object.entries(s.counts)) if (c && typeof c === 'object') counts[p] = { ...c };
-  return { v: SV, script: s.script === 's' ? 's' : 't', caps: true, view: s.view === 'img' ? 'img' : 'cap', wview: ['cap', 'img'].includes(s.wview) ? s.wview : 'both', awake: s.awake !== false, prate: +s.prate >= PMIN && +s.prate <= PMAX ? Math.round(+s.prate / PSTEP) * PSTEP : 1, rspeed: Math.max(60, Math.min(360, +s.rspeed || 150)), rmode: s.rmode === 'plain' ? 'plain' : 'guide', upd: typeof s.upd === 'boolean' ? s.upd : null, tab: TABS.includes(s.tab) ? s.tab : '',
+  return { v: SV, script: s.script === 's' ? 's' : 't', caps: true, view: s.view === 'img' ? 'img' : 'cap', wview: ['cap', 'img'].includes(s.wview) ? s.wview : 'both', awake: s.awake !== false, prate: +s.prate >= PMIN && +s.prate <= PMAX ? Math.round(+s.prate / PSTEP) * PSTEP : 1, rspeed: Math.max(60, Math.min(360, +s.rspeed || 150)), rmode: s.rmode === 'plain' ? 'plain' : 'guide', upd: typeof s.upd === 'boolean' ? s.upd : null,
+    // 計數: current count, lifetime total, round size
+    cn: Math.max(0, s.cn | 0), ctot: Math.max(s.cn | 0, s.ctot | 0), cgoal: s.cgoal === 21 ? 21 : 108, tab: TABS.includes(s.tab) ? s.tab : '',
     favs: Array.isArray(s.favs) ? [...new Set(s.favs.filter(x => typeof x === 'string'))] : [], counts,
     hd: Array.isArray(s.hd) ? [...new Set(s.hd.filter(x => typeof x === 'string'))] : [], // practice or 'seq:<id>' ids that play the HD recordings
     seqs: Array.isArray(s.seqs) ? s.seqs.filter(q => q && typeof q.id === 'string' && /^u/.test(q.id)).map(q => ({ id: q.id, title: String(q.title || '我的儀軌'),
@@ -55,6 +57,7 @@ async function importG(file) {
   G.favs = [...new Set([...n.favs, ...G.favs])]; G.hd = [...new Set([...n.hd, ...G.hd])];
   for (const [p, c] of Object.entries(n.counts)) G.counts[p] = { ...(G.counts[p] || {}), ...c };
   for (const k of ['script', 'caps', 'view', 'awake', 'prate', 'rspeed', 'rmode']) G[k] = n[k];
+  if (n.ctot > G.ctot) { G.cn = n.cn; G.ctot = n.ctot; G.cgoal = n.cgoal }
   saveG(); $('bakmsg').textContent = `已還原：常用 ${n.favs.length} 項、我的儀軌 ${n.seqs.length} 個。`; setTimeout(() => location.reload(), 900);
 }
 function pruneToList() {
@@ -210,6 +213,7 @@ function renderHome() {
   const tab = G.tab;
   for (const b of $('tabs').children) b.setAttribute('aria-selected', String(b.dataset.t === tab));
   for (const t of TABS) $('p-' + t).hidden = t !== tab;
+  $('home').classList.toggle('cnt', tab === 'cnt'); if (tab === 'cnt') Counter.show(G, saveG); else Counter.hide();
   const favs = G.favs.map(anyById).filter(Boolean);
   $('favs').innerHTML = favs.map(p => `<li class="pcw" data-id="${p.id}"><button class="grip" aria-label="拖動或用方向鍵調整順序">≡</button>${card(p)}${starBtn(p)}</li>`).join('');
   $('favEmpty').hidden = favs.length > 0; $('favHint').hidden = favs.length < 2;
@@ -1088,7 +1092,7 @@ async function reader(id) {
   rstarUI(); rrender(); rmodeUI(); if (G.rmode === 'guide') rmark(); rbtns();
 }
 function route() {
-  setFull(false);
+  setFull(false); Counter.hide();
   const id = decodeURIComponent(location.hash.slice(1));
   (id.startsWith('edit:') ? editor(id.slice(5)) : id ? openPractice(id) : home()).catch(e => { $('go').textContent = '載入失敗'; $('sec').textContent = String(e) });
 }

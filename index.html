@@ -144,6 +144,22 @@ li input{font:inherit;font-size:16px;width:76px;min-height:40px;border-radius:10
 #tabs button b{font:400 20px/1 var(--sans)}
 #tabs button[aria-selected=true]{color:var(--gold2);background:#ffffff0d}
 main.tabsOn{padding-bottom:110px}
+/* 計數 */
+#home.cnt>h1,#home.cnt>.sub{display:none}
+main:has(#home.cnt:not([hidden])){padding-bottom:0}
+#p-cnt{min-height:0;display:flex;flex-direction:column;align-items:center;user-select:none;-webkit-user-select:none}
+#p-cnt[hidden]{display:none}
+.ctap{flex:1;min-height:0;width:100%;position:relative;touch-action:manipulation;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.ctap canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+.cfig{position:absolute;left:0;right:0;bottom:0;margin:0;text-align:center;color:var(--gold2);font:400 16px/1.4 var(--kai);letter-spacing:.4em;text-indent:.4em;pointer-events:none}
+.cnum{font:700 clamp(44px,12vw,64px)/1.05 var(--serif);color:var(--gold2);font-variant-numeric:tabular-nums;pointer-events:none}
+.cin{display:flex;gap:14px;color:var(--dim);font-size:13px;min-height:20px;margin:2px 0 10px;pointer-events:none}
+.cctl{display:flex;gap:10px;align-items:center;justify-content:center;flex-wrap:wrap}
+.cctl button{min-height:38px;padding:0 14px;font-size:14px;border-color:var(--line);color:var(--dim)}
+.cctl .seg{gap:0;border:1px solid var(--line);border-radius:999px;overflow:hidden}
+.cctl .seg button{border:0;border-radius:0;min-height:36px}
+.cctl .seg button[aria-pressed=true]{background:#ffffff1a;color:var(--gold2)}
+#creset.arm{border-color:#e2483d;color:#f3b0a8}
 /* calendar */
 .calh{display:flex;align-items:center;gap:8px;margin:6px 0 10px}
 .calh h2{flex:1;text-align:center;margin:0}
@@ -336,11 +352,19 @@ li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
       <p class="cnote" id="cnote"></p>
       <p class="src">藏曆以浦派（Phugpa）曆算推算（含閏月、重日、缺日），可離線使用多年。修持日、薈供日、佛菩薩節日與誕辰依常見藏傳佛教曆書。龍王食子日期依班禪・善慧法幢所著施放龍王食子日期。</p>
     </div>
+    <div class="pane" id="p-cnt" hidden>
+      <div class="ctap" id="ctap" role="button" aria-label="點一下計數一遍"><canvas id="ccv"></canvas><p class="cfig" id="cfig" aria-live="polite"></p></div>
+      <div class="cnum" id="cnum" aria-live="polite">0</div>
+      <div class="cin"><span id="cin"></span><span id="ctot"></span></div>
+      <div class="cctl"><button id="cminus" aria-label="減一">− 1</button><span class="seg" id="cgoal" role="group" aria-label="一圈"><button data-g="21">21</button><button data-g="108">108</button></span><button id="creset">歸零</button></div>
+      <label id="chap" hidden><input type="checkbox" switch></label>
+    </div>
     <nav id="tabs" role="tablist">
       <button role="tab" data-t="fav" aria-selected="false"><b>★</b>常用</button>
       <button role="tab" data-t="all" aria-selected="false"><b>☰</b>練習</button>
       <button role="tab" data-t="seq" aria-selected="false"><b>❖</b>儀軌</button>
       <button role="tab" data-t="cal" aria-selected="false"><b>◷</b>藏曆</button>
+      <button role="tab" data-t="cnt" aria-selected="false"><b>❂</b>計數</button>
     </nav>
   </section>
 
@@ -368,6 +392,7 @@ li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
       <li><b>儀軌</b>：把幾個練習串成一套。內建儀軌可以「複製並編輯」成自己的。播放到閱讀的部分會暫停，讀完按「回到儀軌」接著播放。</li>
       <li><b>閱讀</b>：「引導閱讀」依你設定的速度逐字上色、自動捲動；遇到觀想或提示會停下。持咒 7 遍以上會出現計數器，點螢幕任意處計數一遍。也可以改成「自行閱讀」。</li>
       <li><b>藏曆</b>：顯示今天的藏曆日期、龍王日和節日，點日期看詳細。</li>
+      <li><b>計數</b>：點畫面任意處計數一遍，光點一圈下來會排成吉祥圖案（壇城、生命之花、吉祥結、金剛杵、法輪、蓮花）。一圈可選 21 或 108；歸零要連按兩下，「累計」不會被歸零。</li>
       <li><b>播放</b>：鎖定螢幕後仍會繼續播放，可在鎖定畫面暫停或切換段落。電腦上可用鍵盤：空白鍵暫停／繼續，← → 上一段／下一段。</li>
       <li><b>離線與更新</b>：右上角雲朵表示是否已全部下載；有新版本時會出現 ↻，點一下更新。更新不會清除你的設定。關掉下方的「自動檢查更新」就會停在目前的版本，需要時再按「立即檢查」。</li>
       <li><b>iPhone</b>：請一律從主畫面的圖示打開。Safari 分頁和主畫面 App 的設定是分開存放的；刪掉主畫面圖示再加回來，設定也會重新開始。</li>
@@ -440,6 +465,7 @@ li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
 <script src="lib/tibetan-date.js"></script>
 <script src="lib/tib-days.js"></script>
 <script src="version.js"></script>
+<script src="counter.js"></script>
 <script src="app.js"></script>
 </body>
 </html>
