@@ -1,6 +1,6 @@
 {
 const $ = id => document.getElementById(id);
-const PUN = '，。、！？；：', XF = 0.04, RATES = [0.75, 0.9, 1, 1.1, 1.25, 1.5];
+const PUN = '，。、！？；：', XF = 0.04, RATES = [1, 0.9, 0.8];
 let LIST = [], RIT = [], M = null, PID = '', ctx = null, bufs = {}, nodes = [], tl = [], raf = 0, state = 'idle', tEnd = 0, lastKey = '', lastLine = -1;
 
 // ---------- settings ----------
@@ -754,7 +754,7 @@ function next() {
 function ui() {
   outline(); $('cap').classList.toggle('off', !G.caps);
   for (const b of $('capmode').children) b.setAttribute('aria-pressed', String((b.dataset.v === 'on') === G.caps));
-  $('prate').textContent = G.prate + '×'; $('prate').setAttribute('aria-pressed', String(G.prate !== 1)); $('prate').setAttribute('aria-label', `播放速度 ${G.prate} 倍`);
+  $('prate').textContent = G.prate === 1 ? '常速' : G.prate + ' 倍速'; $('prate').setAttribute('aria-pressed', String(G.prate !== 1)); $('prate').setAttribute('aria-label', G.prate === 1 ? '播放速度：常速' : `播放速度：${G.prate} 倍速`);
   $('awake').setAttribute('aria-pressed', String(G.awake)); $('awake').hidden = !('wakeLock' in navigator);
   $('hd').hidden = !!self.BUNDLED || !(M && M.hasHd); $('hd').setAttribute('aria-pressed', String(!!(M && M.hd))); $('hd').dataset.tip = M && M.hd ? '高清音質' : '標準音質';
   const f = isFav(PID); $('pstar').textContent = f ? '★' : '☆'; $('pstar').setAttribute('aria-pressed', String(f));
