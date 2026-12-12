@@ -130,3 +130,10 @@ iOS 16.4 以後也可以用 Chrome：點網址列右邊的分享按鈕 ⬆ →�
 - 蓮花生大士（Art Institute of Chicago 1970.486）：Art Institute of Chicago，公有領域（[出處](https://commons.wikimedia.org/wiki/File:Anonymous_-_Painted_Banner_%28Thangka%29_of_Sage_Guru_Padmasambhava_Seated_Holding_a_Thunderbolt_%28Vajra%29_and_Skull_Cup_%28Kapala%29_-_1970.486_-_Art_Institute_of_Chicago.jpg)）
 - 三十五佛：公有領域（[出處](https://commons.wikimedia.org/wiki/File:35buddhas.jpg)）
 - 般若佛母：公有領域（[出處](https://commons.wikimedia.org/wiki/File:Prajnaparamita.jpg)）
+- 十一面千手觀音唐卡：公有領域（[出處](https://commons.wikimedia.org/wiki/File:Eleven_headed_1000_armed_Avalokiteshvara_-_Google_Art_Project%28cropped%29.jpg)）
+- 普賢菩薩像（日本平安時代 12 世紀，東京國立博物館）：東京國立博物館，公有領域（[出處](https://commons.wikimedia.org/wiki/File:Fugen_Bosatsu%28Samantabhadra%29_-_Google_Art_Project.jpg)）
+- 大勢至菩薩（西夏，黑水城出土）：公有領域（[出處](https://commons.wikimedia.org/wiki/File:Mahasthamaprapta_cropped.jpg)）
+- 彌勒菩薩唐卡（16 世紀，Art Institute of Chicago 2014.1025）：Art Institute of Chicago，公有領域（[出處](https://commons.wikimedia.org/wiki/File:Anonymous_-_Painted_Banner_%28Thangka%29_of_Bodhisattva_Maitreya_Surrounded_by_his_Retinue_-_2014.1025_-_Art_Institute_of_Chicago.jpg)）
+- 虛空藏菩薩像（日本鎌倉時代 13 世紀）：公有領域（[出處](https://commons.wikimedia.org/wiki/File:Kokuzo_Bosatsu_%28Akasagarbha%29_-_Google_Art_Project.jpg)）
+- 明人畫準提菩薩（國立故宮博物院）：明人畫準提菩薩 國立故宮博物院，臺北，公有領域（[出處](https://commons.wikimedia.org/wiki/File:%E6%98%8E%E4%BA%BA%E7%95%AB_%E6%BA%96%E6%8F%90%E4%BD%9B%E6%AF%8D%E5%83%8F.jpg)）
+- 白度母（蒙古，18–19 世紀，華沙國家博物館）：華沙國家博物館（Muzeum Narodowe w Warszawie），公有領域（[出處](https://commons.wikimedia.org/wiki/File:Mongolia_White_Tara.jpg)）

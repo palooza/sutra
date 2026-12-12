@@ -416,7 +416,7 @@ const imgOf = pid => (LIST.find(p => p.id === String(pid).split('~')[0]) || {}).
 const WIDE = matchMedia('(min-width: 960px) and (orientation: landscape)');
 let artPid = '';
 // 打坐 shows a deity image of the person's choice (G.sitImg), never captions
-const SITART = '@sit', SITIMGS = ['shijia', 'guanyin', 'wenshu', 'dizang', 'amituo', 'yaoshi', 'lvdumu', 'lianshi', 'jingang-saduo', 'dari', 'pilu', 'baisangai', 'molizhi', 'boruo'];
+const SITART = '@sit', SITIMGS = ['shijia', 'guanyin', 'qianshou', 'wenshu', 'puxian', 'dizang', 'dashizhi', 'mile', 'xukongzang', 'zhunti', 'baidumu', 'lvdumu', 'amituo', 'yaoshi', 'lianshi', 'jingang-saduo', 'dari', 'pilu', 'baisangai', 'molizhi', 'boruo'];
 const sitImg = () => SITIMGS.includes(G.sitImg) ? G.sitImg : 'shijia';
 function setArt(pid) {
   artPid = pid; const sit = pid === SITART; $('artpick').hidden = !sit;

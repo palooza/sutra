@@ -100,5 +100,47 @@
   "title": "般若佛母",
   "credit": "公有領域",
   "url": "https://commons.wikimedia.org/wiki/File:Prajnaparamita.jpg"
+ },
+ "baidumu": {
+  "name": "白度母",
+  "title": "白度母（蒙古，18–19 世紀，華沙國家博物館）",
+  "credit": "華沙國家博物館（Muzeum Narodowe w Warszawie），公有領域",
+  "url": "https://commons.wikimedia.org/wiki/File:Mongolia_White_Tara.jpg"
+ },
+ "zhunti": {
+  "name": "準提菩薩",
+  "title": "明人畫準提菩薩（國立故宮博物院）",
+  "credit": "明人畫準提菩薩 國立故宮博物院，臺北，公有領域",
+  "url": "https://commons.wikimedia.org/wiki/File:%E6%98%8E%E4%BA%BA%E7%95%AB_%E6%BA%96%E6%8F%90%E4%BD%9B%E6%AF%8D%E5%83%8F.jpg"
+ },
+ "puxian": {
+  "name": "普賢菩薩",
+  "title": "普賢菩薩像（日本平安時代 12 世紀，東京國立博物館）",
+  "credit": "東京國立博物館，公有領域",
+  "url": "https://commons.wikimedia.org/wiki/File:Fugen_Bosatsu%28Samantabhadra%29_-_Google_Art_Project.jpg"
+ },
+ "dashizhi": {
+  "name": "大勢至菩薩",
+  "title": "大勢至菩薩（西夏，黑水城出土）",
+  "credit": "公有領域",
+  "url": "https://commons.wikimedia.org/wiki/File:Mahasthamaprapta_cropped.jpg"
+ },
+ "mile": {
+  "name": "彌勒菩薩",
+  "title": "彌勒菩薩唐卡（16 世紀，Art Institute of Chicago 2014.1025）",
+  "credit": "Art Institute of Chicago，公有領域",
+  "url": "https://commons.wikimedia.org/wiki/File:Anonymous_-_Painted_Banner_%28Thangka%29_of_Bodhisattva_Maitreya_Surrounded_by_his_Retinue_-_2014.1025_-_Art_Institute_of_Chicago.jpg"
+ },
+ "qianshou": {
+  "name": "十一面千手觀音",
+  "title": "十一面千手觀音唐卡",
+  "credit": "公有領域",
+  "url": "https://commons.wikimedia.org/wiki/File:Eleven_headed_1000_armed_Avalokiteshvara_-_Google_Art_Project%28cropped%29.jpg"
+ },
+ "xukongzang": {
+  "name": "虛空藏菩薩",
+  "title": "虛空藏菩薩像（日本鎌倉時代 13 世紀）",
+  "credit": "公有領域",
+  "url": "https://commons.wikimedia.org/wiki/File:Kokuzo_Bosatsu_%28Akasagarbha%29_-_Google_Art_Project.jpg"
  }
 }
