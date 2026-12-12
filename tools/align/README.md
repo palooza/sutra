@@ -12,6 +12,7 @@ Needs `ffmpeg` and `pip install torch transformers pypinyin librosa`. CPU is eno
 | `emit.py` | Letter posteriors every 20 ms from the MMS forced-alignment model (`MahmoudAshraf/mms-300m-1130-forced-aligner`, Hugging Face). It scores romanised letters, so Chinese (pinyin), mantra syllables and Tibetan transliteration all work. `cached()` keeps one `.npy` per tempo. |
 | `falign.py` | Forced alignment of known text on a small graph of text units. `linear()` every line once; `chain()` lines with alternatives, so the audio picks the wording; `loop()` a text repeated any number of times; `free()` lines in any order. `align_multi()` reads the audio at several tempos and takes the agreed time per character; `fill_doubt()` re-places characters the tempos disagree on. |
 | `looptpl.py` | Repetition finder for short mantras. Works on what is said, not on the tune: period from the autocorrelation of the letter posteriors, then a template of one repetition learned from the recording and looped over it. `chant()` returns cuts and per-syllable times. |
+| `realign.py` | Batch pass over one practice: re-times its existing text and counts, rewrites a section only when it really moved and the model is confident, and has the repetition finder check the cuts of the fast mantras. Run it first; write a recipe only for what it flags. |
 | `recipes/` | One script per reprocessed practice. `chaodu_chanhui.py` is the worked example. |
 
 ## Which tool for which chanting
