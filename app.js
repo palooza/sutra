@@ -221,7 +221,7 @@ function renderHome() {
   $('favEmpty').hidden = favs.length > 0; $('favHint').hidden = favs.length < 2;
   const lib = LIST.filter(p => !p.tab), catOf = p => p.cat || '其他';
   const cats = [...new Set([...CATS, ...lib.map(catOf)])];
-  $('lib').innerHTML = cats.map(c => (ps => ps.length ? `<li class="cat">${esc(c)}</li>` + ps.map(p => `<li class="pcw">${card(p)}${starBtn(p)}</li>`).join('') : '')(lib.filter(p => catOf(p) === c))).join('');
+  $('lib').innerHTML = lib.filter(p => p.top).map(p => `<li class="pcw">${card(p)}${starBtn(p)}</li>`).join('') + cats.map(c => (ps => ps.length ? `<li class="cat">${esc(c)}</li>` + ps.map(p => `<li class="pcw">${card(p)}${starBtn(p)}</li>`).join('') : '')(lib.filter(p => !p.top && catOf(p) === c))).join('');
   const sq = q => `<li class="pcw">${card(seqCard(q))}${starBtn(seqCard(q))}</li>`;
   $('seqs').innerHTML = RIT.map(sq).join('') + LIST.filter(p => p.tab === 'seq').map(p => `<li class="pcw">${card(p)}${starBtn(p)}</li>`).join('') + G.seqs.map(sq).join('');
   if (tab === 'cal') calendar();
@@ -469,7 +469,7 @@ function outline() {
     if (s.group && s.gi !== g) { g = s.gi; h += `<li class="grp"><button class="row" data-s="${i}" aria-label="從「${esc(s.group)}」開始播放"><span class="nm">${esc(s.group)}</span><span class="pl">▶</span></button></li>` }
     if (s.kind === 'sit') { const m = countOf(s); n++;
       h += `<li data-i="${i}"${s.group ? ' class="in"' : ''}><button class="row" data-s="${i}" aria-label="從「${esc(s.label)}」開始"><span class="no">${n}</span><span class="nm">${esc(s.label)}<small>${m ? `定時 ${m} 分` : '不定時'}</small></span><span class="pl">▶</span></button>
-      <span class="ctl"><span class="presets">${[0, 10, 20, 30, 60].map(v => `<button data-p="${v}" data-c="${s.id}" aria-pressed="${m === v}">${v || '不定時'}</button>`).join('')}</span><input type="number" inputmode="numeric" min="1" max="${SITMAX}" value="${m || ''}" placeholder="—" data-c="${s.id}" aria-label="打坐分鐘數"> 分</span></li>`; return }
+      <span class="ctl"><span class="presets">${[0, 10, 15, 20, 40, 60].map(v => `<button data-p="${v}" data-c="${s.id}" aria-pressed="${m === v}">${v || '不定時'}</button>`).join('')}</span><input type="number" inputmode="numeric" min="1" max="${SITMAX}" value="${m || ''}" placeholder="—" data-c="${s.id}" aria-label="打坐分鐘數"> 分</span></li>`; return }
     if (s.kind === 'read') { h += `<li class="read grp${s.group ? ' in' : ''}"><span class="row"><span class="no">📖</span><span class="nm">${esc(s.label)}<small>閱讀・播放到這裡會暫停</small></span><button class="openread" data-read="${i}">開啟閱讀</button></span></li>`; return }
     n++;
     h += `<li data-i="${i}"${s.group ? ' class="in"' : ''}>
@@ -511,6 +511,9 @@ function buildRuns(start) {
 // file and played by an <audio> element, so it keeps playing with the screen locked and shows
 // lock-screen controls. Very long plans (> 45 min) fall back to live Web Audio scheduling.
 const AUD = new Audio(); AUD.preload = 'auto'; AUD.setAttribute('playsinline', '');
+// 打坐 bells play on their own element, so the ritual's rendered audio stays loaded in AUD (paused) during a sit
+// and 迴向 can start from it at once: swapping AUD's source back made iOS wait for it to load again.
+const SAUD = new Audio(); SAUD.preload = 'auto'; SAUD.setAttribute('playsinline', '');
 const MAXMEDIA = 70 * 60, GAP = 0.8; // GAP: silence where the plan stops for a sit or a reading step
 let marks = [], startPos = 0, cue = null, pendingResume = null, resumeSi = -1;
 let mode = 'media', media = null, renderJob = null, wl = null, lastMeta = '', liveRate = 1;
@@ -575,8 +578,11 @@ function render() { // -> media for the current counts, or null when the plan is
 }
 function seekAudio(t) {
   return new Promise(ok => {
-    const go = () => { try { AUD.currentTime = t } catch (e) {} ok() };
-    if (AUD.readyState >= 1) go(); else AUD.addEventListener('loadedmetadata', go, { once: true });
+    const set = () => { try { AUD.currentTime = t } catch (e) {} }, go = () => { set(); ok() };
+    if (AUD.readyState >= 1) return go();
+    AUD.addEventListener('loadedmetadata', go, { once: true });
+    // some browsers (iOS) load a new source only once play() is called: don't wait for ever, seek when it arrives
+    setTimeout(() => { if (AUD.readyState < 1) { AUD.removeEventListener('loadedmetadata', go); AUD.addEventListener('loadedmetadata', set, { once: true }); ok() } }, 1200);
   });
 }
 const SILENT = 'data:audio/wav;base64,UklGRiYAAABXQVZFZm10IBAAAAABAAEAgD4AAAB9AAACABAAZGF0YQIAAAAAAA==';
@@ -632,11 +638,13 @@ function frame() {
   }
   raf = requestAnimationFrame(frame);
 }
-AUD.addEventListener('timeupdate', () => { if (state === 'sit') return sitTick(); if (state === 'play' && mode === 'media') { if (checkMarks()) return; meta(cursor()); if (document.visibilityState !== 'visible' && AUD.currentTime >= tEnd - 0.05) finish() } });
-AUD.addEventListener('ended', () => { if (state === 'sit') sitAudioEnded(); else if (state === 'play' && mode === 'media') finish() });
+AUD.addEventListener('timeupdate', () => { if (state === 'play' && mode === 'media') { if (checkMarks()) return; meta(cursor()); if (document.visibilityState !== 'visible' && AUD.currentTime >= tEnd - 0.05) finish() } });
+AUD.addEventListener('ended', () => { if (state === 'play' && mode === 'media') finish() });
+SAUD.addEventListener('timeupdate', () => { if (state === 'sit') sitTick() });
+SAUD.addEventListener('ended', () => { if (state === 'sit') sitAudioEnded() });
 AUD.addEventListener('pause', () => { if (state === 'play' && mode === 'media' && !AUD.ended && !switching) { state = 'pause'; setBtns(); wake(false) } });
 AUD.addEventListener('play', () => { if (state === 'pause' && mode === 'media') { state = 'play'; setBtns(); wake(true); frame() } });
-let switching = false, unlocked = false;
+let switching = false, unlocked = false, sunlocked = false;
 // a reading step inside a ritual: pause there and offer to open the reading
 function checkMarks() {
   const t = now(), m = marks.find(m => m.t > startPos + 0.05 && t >= m.t - 0.05 && !m.done);
@@ -692,9 +700,8 @@ const mp3Url = parts => URL.createObjectURL(new Blob(parts, { type: 'audio/mpeg'
 const sitEl = () => Math.max(0, (Date.now() - S.at) / 1000);
 function sitPlay(url, loop) {
   if (S.url && S.url !== url) URL.revokeObjectURL(S.url);
-  S.url = url; switching = true; AUD.loop = !!loop; AUD.src = url; switching = false;
-  AUD.defaultPlaybackRate = AUD.playbackRate = 1; // playback speed is for recordings only
-  return AUD.play().catch(() => {});
+  S.url = url; SAUD.loop = !!loop; SAUD.src = url;
+  return SAUD.play().catch(() => {});
 }
 function startSit(si) {
   const s = M.sections[si], min = countOf(s);
@@ -722,17 +729,17 @@ function startSit(si) {
 }
 function sitTick() {
   if (state !== 'sit' || !S) return;
-  const el = sitEl(), mine = S.url && AUD.src === S.url;
+  const el = sitEl(), A = SAUD, mine = S.url && A.src === S.url;
   if (S.dur) {
     // audio stopped or behind the clock: ring the end bell now (once), and finish if even that can't play
-    if (mine && AUD.ended) return endSit();
-    if (!S.rung && el >= S.dur + 1.5 && !(mine && !AUD.paused && AUD.currentTime >= S.dur - 1)) { S.rung = el; sitPlay(mp3Url([SNDV ? SNDV.b3 : new Uint8Array()])) }
-    else if (el < S.dur && mine && AUD.paused) AUD.play().catch(() => {});
+    if (mine && A.ended) return endSit();
+    if (!S.rung && el >= S.dur + 1.5 && !(mine && !A.paused && A.currentTime >= S.dur - 1)) { S.rung = el; sitPlay(mp3Url([SNDV ? SNDV.b3 : new Uint8Array()])) }
+    else if (el < S.dur && mine && A.paused) A.play().catch(() => {});
     if (el >= (S.rung || S.dur) + 25) return endSit();
   }
   if (document.visibilityState !== 'visible') return;
   const s = M.sections[S.si], min = S.dur / 60;
-  $('sec').textContent = s.group && s.group !== s.label ? `${s.group}・${s.label}` : s.label; $('rec').textContent = '';
+  $('sec').textContent = s.label; $('rec').textContent = '';
   for (const li of $('outline').children) li.classList.toggle('cur', +li.dataset.i === S.si);
   if (S.dur) {
     $('cnt').textContent = fmt(Math.ceil(Math.max(0, S.dur - el))); $('of').textContent = `/ ${min} 分`;
@@ -757,7 +764,7 @@ function endSit() {
 }
 function clearSit() {
   if (!S) return;
-  clearInterval(sitT); AUD.loop = false;
+  clearInterval(sitT); SAUD.loop = false; SAUD.pause();
   const u = S.url; S = null; if (u) setTimeout(() => URL.revokeObjectURL(u), 1000);
   if (state === 'sit') state = 'idle';
 }
@@ -778,6 +785,7 @@ async function playFrom(si, offset) {
   $('readcue').hidden = true;
   // unlock the audio element inside the tap (iOS), before anything async
   if (!unlocked) { if (!AUD.src) AUD.src = SILENT; AUD.play().then(() => { unlocked = true }).catch(() => {}) }
+  if (!sunlocked && !S) { SAUD.src = SILENT; SAUD.play().then(() => { sunlocked = true }).catch(() => {}) }
   if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
   si = fwd(Math.max(0, si)); if (si < 0) return finish();
   if (M.sections[si].kind === 'sit') return startSit(si);
