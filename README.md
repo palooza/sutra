@@ -59,7 +59,7 @@ iOS 16.4 以後也可以用 Chrome：點網址列右邊的分享按鈕 ⬆ →�
 
 - 「練習」分頁最上面的 **只管打坐**，或「儀軌」分頁的 **打坐儀軌**（四無量心 → 長音六字大明咒 → 打坐 → 迴向）。
 - 打坐這一段可選 **定時**（10、15、20、40、60 分或自己輸入）：開始敲一聲鐘，時間到敲三聲；或 **不定時**：開始敲一聲，畫面顯示已坐多久，點 **■ 結束打坐** 結束。在儀軌中，打坐結束後接著播放迴向。圓滿時會顯示這次坐了多久。
-- 打坐時畫面顯示佛像，點佛像下方的 **更換佛像** 可換成其他佛菩薩（釋迦牟尼佛、觀音、文殊、地藏、無量壽佛、藥師佛、綠度母、蓮師、金剛薩埵等），選擇會記住。
+- 打坐時畫面顯示佛像，點佛像下方的 **選擇聖像** 可選擇其他佛菩薩（釋迦牟尼佛、觀音、千手觀音、文殊、普賢、地藏、大勢至、彌勒、虛空藏、準提、白度母、綠度母、無量壽佛、藥師佛、蓮師、金剛薩埵等），選擇會記住。
 - 計時以手機時鐘為準，螢幕關掉或 App 在背景也不會算錯；定時的結束鐘聲在鎖定畫面時也會響（請不要把媒體音量關掉）。
 
 ### 儀軌（把練習串成一套）
@@ -130,3 +130,10 @@ iOS 16.4 以後也可以用 Chrome：點網址列右邊的分享按鈕 ⬆ →�
 - 蓮花生大士（Art Institute of Chicago 1970.486）：Art Institute of Chicago，公有領域（[出處](https://commons.wikimedia.org/wiki/File:Anonymous_-_Painted_Banner_%28Thangka%29_of_Sage_Guru_Padmasambhava_Seated_Holding_a_Thunderbolt_%28Vajra%29_and_Skull_Cup_%28Kapala%29_-_1970.486_-_Art_Institute_of_Chicago.jpg)）
 - 三十五佛：公有領域（[出處](https://commons.wikimedia.org/wiki/File:35buddhas.jpg)）
 - 般若佛母：公有領域（[出處](https://commons.wikimedia.org/wiki/File:Prajnaparamita.jpg)）
+- 十一面千手觀音唐卡：公有領域（[出處](https://commons.wikimedia.org/wiki/File:Eleven_headed_1000_armed_Avalokiteshvara_-_Google_Art_Project%28cropped%29.jpg)）
+- 普賢菩薩像（日本平安時代 12 世紀，東京國立博物館）：東京國立博物館，公有領域（[出處](https://commons.wikimedia.org/wiki/File:Fugen_Bosatsu%28Samantabhadra%29_-_Google_Art_Project.jpg)）
+- 大勢至菩薩（西夏，黑水城出土）：公有領域（[出處](https://commons.wikimedia.org/wiki/File:Mahasthamaprapta_cropped.jpg)）
+- 彌勒菩薩唐卡（16 世紀，Art Institute of Chicago 2014.1025）：Art Institute of Chicago，公有領域（[出處](https://commons.wikimedia.org/wiki/File:Anonymous_-_Painted_Banner_%28Thangka%29_of_Bodhisattva_Maitreya_Surrounded_by_his_Retinue_-_2014.1025_-_Art_Institute_of_Chicago.jpg)）
+- 虛空藏菩薩像（日本鎌倉時代 13 世紀）：公有領域（[出處](https://commons.wikimedia.org/wiki/File:Kokuzo_Bosatsu_%28Akasagarbha%29_-_Google_Art_Project.jpg)）
+- 明人畫準提菩薩（國立故宮博物院）：明人畫準提菩薩 國立故宮博物院，臺北，公有領域（[出處](https://commons.wikimedia.org/wiki/File:%E6%98%8E%E4%BA%BA%E7%95%AB_%E6%BA%96%E6%8F%90%E4%BD%9B%E6%AF%8D%E5%83%8F.jpg)）
+- 白度母（蒙古，18–19 世紀，華沙國家博物館）：華沙國家博物館（Muzeum Narodowe w Warszawie），公有領域（[出處](https://commons.wikimedia.org/wiki/File:Mongolia_White_Tara.jpg)）

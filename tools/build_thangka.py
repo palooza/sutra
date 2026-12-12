@@ -18,9 +18,10 @@ def tone(im, t):
     if 'contrast' in t: im = ImageEnhance.Contrast(im).enhance(t['contrast'])
     if 'sat' in t: im = ImageEnhance.Color(im).enhance(t['sat'])
     return im
+old = json.load(open(f'{root}/img/thangka.json')) if os.path.exists(f'{root}/img/thangka.json') else {}
 meta = {}
 for k, s in S.items():
-    meta[k] = {'title': s['title'], 'credit': s['credit'], 'url': s['url']}
+    meta[k] = {'name': s.get('name') or old.get(k, {}).get('name', ''), 'title': s['title'], 'credit': s['credit'], 'url': s['url']}
     if k not in H or (only and k not in only): continue
     h = H[k]; im = Image.open(f'{src_dir}/{k}.jpg').convert('RGB'); W, Hh = im.size
     x0, y0, x1, y1 = h['full']
