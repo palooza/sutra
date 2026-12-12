@@ -184,7 +184,7 @@ function installHint() {
 }
 
 // ---------- home: 常用 / 全部 / 藏曆 ----------
-const CATS = ['心咒', '修法']; // 練習 groups, in display order (practices.json "cat"; "tab": "seq" lists it under 儀軌 instead, "none" only inside 儀軌)
+const CATS = ['咒語・聖號', '修法']; // 練習 groups, in display order (practices.json "cat"; "tab": "seq" lists it under 儀軌 instead, "none" only inside 儀軌)
 const card = p => `<a class="pc${p.seq ? ' sq' : ''}" href="#${p.id}"><span class="ic">${esc(p.seq ? '軌' : p.title[0])}${p.img ? `<img src="img/thangka/${p.img}-h.jpg" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
     <span><span class="t">${esc(p.title)}</span>${p.builtin ? '<span class="badge">內建</span>' : ''}${p.kind === 'text' ? '<span class="badge rd">閱讀</span>' : ''}<br><span class="s">${esc(p.subtitle)}</span></span><span class="go">›</span></a>`;
 const starBtn = p => `<button class="star" data-fav="${p.id}" aria-pressed="${isFav(p.id)}" aria-label="${isFav(p.id) ? '從常用移除' : '加入常用'}">${isFav(p.id) ? '★' : '☆'}</button>`;
