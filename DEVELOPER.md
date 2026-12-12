@@ -28,6 +28,7 @@ Phones need HTTPS (GitHub Pages) to install the app and use it offline. Add `?de
 | `lib/tib-days.js` | Special days: 修持日, 薈供日, festivals, 龍王食子 宜／不宜 tables. |
 | `tools/build_t2s.py` | Rebuilds `t2s.js`. |
 | `tools/build_reading.py` | Builds text-only practices from the `texts/` folder. |
+| `tools/align/` | Caption alignment toolkit: forced alignment of the known text on letter posteriors (sung, spoken, fast), and a repetition finder for mantras. See [tools/align/README.md](tools/align/README.md). |
 | `img/thangka/<key>.jpg`, `<key>-h.jpg` | Deity images: full (trimmed, ≤ 1100 px) shown in the player's 佛像 view, and 160 px head crop for the round practice icon. A practice picks one with `img` in `practices.json`. Precached. |
 | `img/thangka.json` | Title, credit and source URL per image (shown when the image is enlarged). Generated. |
 | `tools/fetch_thangka.py`, `tools/build_thangka.py` | Download the source scans (run on a home connection: Wikimedia rate-limits and the NPM IIIF server refuses cloud hosts), then trim, tone and crop them using `tools/thangka_sources.json` and `tools/thangka_heads.json`. |
