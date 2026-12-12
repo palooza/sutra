@@ -7,7 +7,7 @@
   {"id": "weisang", "title": "煨桑儀軌", "cat": "修法", "subtitle": "發願・桑供・觀想・迴向", "files": ["manifest.json", "audio.mp3"], "img": "lianshi-shu"},
   {"id": "lianshi-qiju", "title": "蓮師七句・除惡緣", "cat": "修法", "subtitle": "七句祈禱文・除惡緣・蓮師心咒", "files": ["manifest.json", "audio.mp3"], "img": "lianshi"},
   {"id": "qianchu-huixiang", "title": "迴向文", "cat": "修法", "subtitle": "迴向文・迴向偈・迴向", "files": ["manifest.json", "audio.mp3"], "img": "amituo"},
-  {"id": "puxian", "title": "普賢行願品", "cat": "修法", "subtitle": "偈頌・迴向", "files": ["manifest.json", "audio.mp3"], "img": "shijia"},
+  {"id": "puxian", "title": "普賢行願品", "cat": "修法", "subtitle": "偈頌・迴向", "files": ["manifest.json", "audio.mp3"], "img": "puxian"},
   {"id": "chaodu-kaishi", "title": "超度・開示", "cat": "超度", "tab": "none", "subtitle": "放下・從夢中醒來", "files": ["manifest.json", "audio.mp3"], "img": "shijia"},
   {"id": "chaodu-chanhui", "title": "懺悔・皈依", "cat": "超度", "tab": "none", "subtitle": "懺悔偈・禮佛懺悔・皈依咒", "files": ["manifest.json", "audio.mp3"], "img": "35fo"},
   {"id": "jingang-saduo", "title": "金剛薩埵百字明・心咒", "cat": "咒語・聖號", "subtitle": "祈請・百字明・心咒", "files": ["manifest.json", "audio.mp3"], "img": "jingang-saduo"},
