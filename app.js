@@ -73,7 +73,8 @@ function pruneToManifest() { // drop counts for sections that are gone, bad valu
   if (!Object.keys(c).length) delete G.counts[PID];
   saveG();
 }
-const countOf = s => (c => s.id in c ? c[s.id] : s.count)(G.counts[PID] || {});
+// free (盡力念誦): recited too fast to follow or count; the recording plays through once, no count to set
+const countOf = s => s.free ? s.cuts.length : (c => s.id in c ? c[s.id] : s.count)(G.counts[PID] || {});
 const SITMAX = 600;
 function setCount(id, n) {
   const s = M.sections.find(x => x.id === id); if (!s) return;
@@ -436,8 +437,14 @@ async function zoom(k) {
   $('zimg').src = `img/thangka/${k}.jpg`; $('zcap').textContent = a.name || a.title || ''; $('ztitle').textContent = a.title || ''; $('ztitle').hidden = !a.name || !a.title || (a.credit || '').includes(a.title); $('zcred').textContent = a.credit || '';
   $('zlink').href = a.url || '#'; $('zlink').hidden = !a.url; $('zoom').hidden = false;
 }
+// free sections: the text is shown whole and still, nothing is coloured
+function still(sec) {
+  const cap = $('cap'), key = sec.id + ':free';
+  if (lastKey === key) return;
+  cap.innerHTML = capHTML(sec.text); cap.classList.add('still'); lastKey = key; lastLine = -1; cap.style.transform = 'translateY(0)'; setArt(sec.pid);
+}
 function paint(sec, T, tb, end, key) {
-  const cap = $('cap');
+  const cap = $('cap'); cap.classList.remove('still');
   if (lastKey !== key) { cap.innerHTML = capHTML(sec.text); lastKey = key; lastLine = -1; cap.style.transform = 'translateY(0)'; setArt(sec.pid) }
   const sp = cap.querySelectorAll('span[data-i]'); let curLine = 0;
   for (let i = 0; i < sp.length; i++) {
@@ -477,8 +484,8 @@ function outline() {
     n++;
     h += `<li data-i="${i}"${s.group ? ' class="in"' : ''}>
     <button class="row" data-s="${i}" aria-label="從「${esc(s.label)}」開始播放"><span class="no">${n}</span>
-    <span class="nm">${esc(s.label)}<small>${s.kind === 'chant' ? `錄音 ${s.cuts.length} 遍・本次 ${countOf(s)} 遍` : fmt(s.end - s.start)}</small></span><span class="pl">▶</span></button>
-    ${s.kind === 'chant' ? `<span class="ctl"><span class="presets">${[...new Set(s.count === s.cuts.length ? [s.count, 7, 21, 108] : [s.count, s.cuts.length, 7, 21, 108])].map(n => `<button data-p="${n}" data-c="${s.id}" aria-pressed="${countOf(s) === n}"${n === s.count ? ' title="預設遍數"' : ''}>${n === s.count && s.count === s.cuts.length ? '原 ' + n : n}</button>`).join('')}</span><input type="number" inputmode="numeric" min="1" max="1080" value="${countOf(s)}" data-c="${s.id}" aria-label="${esc(s.label)}次數"> 遍</span>` : ''}</li>`;
+    <span class="nm">${esc(s.label)}<small>${s.free ? `盡力念誦・${fmt(s.end - s.start)}` : s.kind === 'chant' ? `錄音 ${s.cuts.length} 遍・本次 ${countOf(s)} 遍` : fmt(s.end - s.start)}</small></span><span class="pl">▶</span></button>
+    ${s.kind === 'chant' && !s.free ? `<span class="ctl"><span class="presets">${[...new Set(s.count === s.cuts.length ? [s.count, 7, 21, 108] : [s.count, s.cuts.length, 7, 21, 108])].map(n => `<button data-p="${n}" data-c="${s.id}" aria-pressed="${countOf(s) === n}"${n === s.count ? ' title="預設遍數"' : ''}>${n === s.count && s.count === s.cuts.length ? '原 ' + n : n}</button>`).join('')}</span><input type="number" inputmode="numeric" min="1" max="1080" value="${countOf(s)}" data-c="${s.id}" aria-label="${esc(s.label)}次數"> 遍</span>` : ''}</li>`;
   });
   $('outline').innerHTML = h || '<li class="txt"><span class="nm">還沒有內容。點上方「編輯」加入練習。</span></li>';
 }
@@ -603,11 +610,11 @@ function cursor() {
 }
 function meta(cur) { // lock screen / notification: section, count, practice
   if (!('mediaSession' in navigator) || !cur) return;
-  const s = M.sections[cur.si], key = cur.si + ':' + (cur.n || 0);
+  const s = M.sections[cur.si], key = cur.si + ':' + (s.free ? 0 : cur.n || 0);
   if (key === lastMeta) return; lastMeta = key;
   const tc = x => G.script === 's' ? toS(x) : x;
   navigator.mediaSession.metadata = new MediaMetadata({
-    title: tc(s.label + (s.kind === 'chant' ? `・${cur.n} / ${cur.N} 遍` : '')),
+    title: tc(s.label + (s.kind === 'chant' && !s.free ? `・${cur.n} / ${cur.N} 遍` : '')),
     artist: tc(s.group ? `${s.group}・${M.title}` : M.title), album: tc('蘭老師持誦'),
     artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] });
   posState();
@@ -626,18 +633,20 @@ function frame() {
     const s = M.sections[cur.si], tb = cur.from + (now() - cur.at) * speed();
     $('sec').textContent = s.group ? `${s.group}・${s.label}` : s.label;
     for (const li of $('outline').children) li.classList.toggle('cur', +li.dataset.i === cur.si);
-    if (s.kind === 'chant') {
+    if (s.kind === 'chant' && !s.free) {
       $('rec').textContent = `錄音第 ${cur.rec + 1} 遍${cur.rec === s.cuts.length - 1 && s.cuts.length > 1 ? '（結尾）' : ''}`;
       $('cnt').textContent = cur.n; $('of').textContent = `/ ${cur.N} 遍`;
       beads(cur.n, cur.N);
       paint(s, cur.T, tb, cur.to, s.id + ':' + cur.n);
     } else {
       const pos = M.order.indexOf(cur.si) + 1;
-      $('rec').textContent = ''; $('cnt').textContent = pos; $('of').textContent = `/ ${M.order.length} 段`;
+      $('rec').textContent = s.free ? '盡力念誦' : ''; $('cnt').textContent = pos; $('of').textContent = `/ ${M.order.length} 段`;
       beads(pos, M.order.length);
-      paint(s, cur.T, tb, s.end, s.id);
+      if (s.free) still(s); else paint(s, cur.T, tb, s.end, s.id);
     }
-    $('bar').style.width = Math.min(100, (tb - cur.from) / (cur.to - cur.from) * 100).toFixed(1) + '%';
+    // free: one steady bar over the whole section instead of one sweep per repetition
+    const p0 = s.free ? s.start : cur.from, p1 = s.free ? s.end : cur.to;
+    $('bar').style.width = Math.min(100, Math.max(0, (tb - p0) / (p1 - p0) * 100)).toFixed(1) + '%';
   }
   raf = requestAnimationFrame(frame);
 }
