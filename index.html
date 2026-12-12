@@ -105,7 +105,7 @@ button:disabled{opacity:.5;cursor:default}
 h2{font:700 20px/1.3 var(--serif);margin:0 0 10px}
 ol{list-style:none;margin:0;padding:0;border-top:1px solid var(--line)}
 li{display:flex;flex-wrap:wrap;gap:6px 10px;align-items:center;border-bottom:1px solid var(--line);padding:4px 0}
-li .row{flex:1 1 260px;display:grid;grid-template-columns:28px minmax(0,max-content) 36px;justify-content:start;gap:10px;align-items:center;text-align:left;border:0;border-radius:10px;padding:10px 6px;min-height:56px;background:transparent}
+li .row{flex:1 1 260px;display:grid;grid-template-columns:36px minmax(0,1fr);gap:10px;align-items:center;text-align:left;border:0;border-radius:10px;padding:10px 6px;min-height:56px;background:transparent}
 li .no{color:var(--dim);font-size:13px;text-align:right}
 li .nm{font-size:16px}
 li .nm small{display:block;color:var(--dim);font-size:13px}
@@ -229,14 +229,18 @@ main:has(#home.cnt:not([hidden])){padding-bottom:0}
 .addbtn{width:100%;margin-top:14px;border-style:dashed;min-height:56px}
 .pedit{min-height:40px;padding:0 14px;font-size:14px;margin-top:6px;position:relative}
 li.grp{padding:0;border-bottom:0;margin-top:10px}
-li.grp .row{grid-template-columns:minmax(0,max-content) 36px;min-height:44px;padding:8px 6px}
+li.grp .row{grid-template-columns:36px minmax(0,1fr);min-height:44px;padding:8px 6px}
 li.grp .nm{font:700 17px/1.3 var(--serif);color:var(--gold2)}
 li.in .row{padding-left:14px}
 li.grp{flex-wrap:nowrap;gap:4px}
-.skp{flex:none;margin-left:auto;width:40px;height:40px;min-height:0;padding:0;border-radius:50%;display:grid;place-items:center;border:1px solid var(--line);background:#ffffff0a;color:var(--gold2);--spk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='1.7' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8v4h3l4 3.5v-11L6 8z' fill='black'/%3E%3Cpath d='M13 7.5a3.5 3.5 0 0 1 0 5M15.5 5a7 7 0 0 1 0 10'/%3E%3C/svg%3E")}
-.skp::before{content:"";width:20px;height:20px;background:currentColor;-webkit-mask:var(--spk) center/contain no-repeat;mask:var(--spk) center/contain no-repeat}
-.skp:hover{border-color:var(--gold)}
-.skp[aria-pressed=true]{background:#b0524a;border-color:#b0524a;color:#fff;--spk:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 8v4h3l4 3.5v-11L6 8z' fill='black' stroke-width='1.7'/%3E%3Cpath d='M13 7.5l5 5M18 7.5l-5 5'/%3E%3C/svg%3E")}
+.skp{flex:none;margin-left:auto;width:44px;height:44px;min-height:0;padding:0;border:0;background:transparent;display:grid;place-items:center}
+.skp::before{content:"✓";width:24px;height:24px;box-sizing:border-box;border-radius:6px;border:2px solid var(--gold);background:#e7a92f26;color:var(--gold2);display:grid;place-items:center;font:700 16px/1 var(--sans)}
+.skp[aria-checked=false]::before{content:"✕";border-color:#c8665d;background:#b0524a;color:#fff;font-size:14px}
+.gt{display:flex;align-items:center;gap:8px;min-height:40px;padding:0;border:0;background:transparent;text-align:left;color:inherit;font:inherit;cursor:pointer}
+.gt:disabled{cursor:default;opacity:1}
+.chev{width:9px;height:9px;flex:none;border:solid var(--gold2);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .2s;margin-left:2px}
+.gt[aria-expanded=true] .chev{transform:rotate(45deg) translate(-2px,-2px)}
+.pli{display:inline-grid;place-items:center;width:20px;height:20px;border-radius:50%;border:1px solid #e7a92f88;color:var(--gold);font-size:8px;padding-left:1px;vertical-align:-4px;margin:0 2px}
 li:has(>.skp)>.row{flex:1 1 0;min-width:0}
 li:has(>.skp)>.ctl{flex-basis:100%}
 li.skip .no{visibility:hidden}
@@ -327,7 +331,8 @@ li.ei{border-bottom:1px solid var(--line);padding:4px 0}
 #counter .cb{display:flex;gap:10px;flex-wrap:wrap;justify-content:center}
 .badge.rd{color:#a9bdf5;border-color:#4b66b8}
 li.read .nm{color:#a9bdf5}
-li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
+li.read .row{grid-template-columns:36px minmax(0,1fr) auto}
+li.read .no{text-align:center}
 .openread{min-height:36px;padding:0 12px;font-size:14px}
 .readcue{margin:10px 0;padding:12px 16px;border:1px dashed #4b66b8;border-radius:14px;background:#2f4fa022}.readcue p{margin:0 0 8px;color:#d5ddf5}.readcue .play{margin:0;justify-content:flex-start}
 [hidden]{display:none!important}
@@ -505,7 +510,7 @@ li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
     </div>
     <div class="readcue note" id="readcue" hidden><p><span id="rcintro">📖 播放到閱讀的部分：</span><b id="rcname"></b></p><p id="rctext" hidden></p><div class="play"><button class="main" id="rcopen">開啟閱讀 ›</button><button id="rcskip">略過，繼續播放</button></div></div>
     <div class="seg capm"><span class="seg" id="viewmode"><button data-v="cap" aria-pressed="true">字幕</button><button data-v="img" aria-pressed="false">佛像</button></span><span class="pspd" id="pspd"><button id="slower" aria-label="減速">‹</button><button id="prate">常速</button><button id="faster" aria-label="加速">›</button></span><button id="hd" class="tgl" aria-pressed="false" hidden data-tip="標準音質">高音質</button><button id="awake" class="tgl" aria-pressed="true" data-tip="播放時螢幕不會自動關閉">☀ 螢幕常亮</button></div>
-    <h2>順序 <small>點 ▶ 從該段開始播放</small></h2>
+    <h2>順序 <small>點 <span class="pli">▶</span> 從該段開始播放</small></h2>
     <ol id="outline"></ol>
     <details class="notes" id="pnotes" hidden></details>
     <div class="play" id="transport">

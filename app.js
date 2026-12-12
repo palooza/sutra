@@ -472,32 +472,40 @@ function setFull(on) {
   requestAnimationFrame(recenter);
 }
 const fmt = d => { d = Math.round(d); return `${Math.floor(d / 60)}:${String(d % 60).padStart(2, '0')}` };
+// Each row: ▶ (start from here; the only control that starts playback) · title · in a ritual, a 本次播放 checkbox at the far
+// right (✓ plays, ✕ skipped this time). A ritual item's header folds its sections away (tap the title; folded by default).
+let OPEN = new Set();
+let curSi = -1;
+function markCur(si = curSi) { // the playing section's row, and its item's header (folded or not)
+  curSi = si; const g = si >= 0 && M.sections[si] ? M.sections[si].gi : undefined;
+  for (const li of $('outline').children) li.classList.toggle('cur', (li.dataset.i != null && +li.dataset.i === si) || (g != null && li.dataset.g === String(g)));
+}
 function outline() {
   let h = '', g = null, n = 0;
-  // 本次略過 (rituals only): a speaker toggle at the far right of every item header and section row; pressed = skipped (speaker ✕).
-  // ▶ right after the title is the only control that starts playback there.
-  const seq = !!M.seq, skb = (key, name) => { if (!seq) return ''; const on = SKIP.has(String(key));
-    return `<button class="skp" data-skip="${esc(String(key))}" aria-pressed="${on}" aria-label="${on ? `已略過「${esc(name)}」，點一下恢復` : `本次略過「${esc(name)}」`}" data-tip="${on ? '恢復播放' : '本次略過'}"></button>` };
-  const sk = '<small>本次略過</small>';
+  const seq = !!M.seq, skb = (key, name) => { if (!seq) return ''; const on = !SKIP.has(String(key));
+    return `<button class="skp" role="checkbox" data-skip="${esc(String(key))}" aria-checked="${on}" aria-label="本次播放「${esc(name)}」" data-tip="${on ? '本次播放' : '本次略過'}"></button>` };
+  const sk = '<small>本次略過</small>', pl = (i, name) => `<button class="pl" data-s="${i}" aria-label="從「${esc(name)}」開始播放">▶</button>`;
   M.sections.forEach((s, i) => {
     if (s.kind === 'text') { h += `<li class="txt"><span class="nm">${esc(s.label)}<small>尚無錄音，播放時略過</small></span></li>`; g = null; return }
-    if (seq && s.gi != null && SKIP.has(String(s.gi))) { // a skipped item: only its header, dimmed, with ⏭ to bring it back
-      if (s.gi !== g) { g = s.gi; h += `<li class="grp skip"><span class="row"><span class="nm">${esc(s.group || s.label)}${sk}</span></span>${skb(s.gi, s.group || s.label)}</li>` }
-      return }
-    if (s.group && s.gi !== g) { g = s.gi; h += `<li class="grp"><span class="row"><span class="nm">${esc(s.group)}</span><button class="pl" data-s="${i}" aria-label="從「${esc(s.group)}」開始播放">▶</button></span>${skb(s.gi, s.group)}</li>` }
+    const itemOff = seq && s.gi != null && SKIP.has(String(s.gi));
+    if (s.group && s.gi !== g) { g = s.gi; const open = OPEN.has(String(s.gi)) && !itemOff;
+      h += `<li class="grp${itemOff ? ' skip' : ''}" data-g="${esc(String(s.gi))}"><span class="row">${itemOff ? '<span></span>' : pl(i, s.group)}`
+        + `<button class="gt" data-tog="${esc(String(s.gi))}" aria-expanded="${open}"${itemOff ? ' disabled' : ''}><span class="nm">${esc(s.group)}${itemOff ? sk : ''}</span>${itemOff ? '' : '<span class="chev" aria-hidden="true"></span>'}</button></span>${skb(s.gi, s.group)}</li>` }
+    if (itemOff && s.group) return;
+    if (seq && s.group && !OPEN.has(String(s.gi))) return; // folded
     const own = s.group ? s.id : s.gi, off = seq && SKIP.has(String(own)), cls = [s.group && 'in', off && 'skip'].filter(Boolean).join(' ');
     if (s.kind === 'read') { h += `<li class="read grp${s.group ? ' in' : ''}${off ? ' skip' : ''}"><span class="row"><span class="no">📖</span><span class="nm">${esc(s.label)}${off ? sk : '<small>閱讀・播放到這裡會暫停</small>'}</span>${off ? '' : `<button class="openread" data-read="${i}">開啟閱讀</button>`}</span>${skb(own, s.label)}</li>`; return }
-    if (off) { h += `<li data-i="${i}" class="${cls}"><span class="row"><span class="no"></span><span class="nm">${esc(s.label)}${sk}</span><span></span></span>${skb(own, s.label)}</li>`; return }
-    if (s.kind === 'sit') { const m = countOf(s); n++;
-      h += `<li data-i="${i}"${cls ? ` class="${cls}"` : ''}><span class="row"><span class="no">${n}</span><span class="nm">${esc(s.label)}<small>${m ? `定時 ${m} 分` : '不定時'}</small></span><button class="pl" data-s="${i}" aria-label="從「${esc(s.label)}」開始">▶</button></span>${skb(own, s.label)}
+    if (off) { h += `<li data-i="${i}" class="${cls}"><span class="row"><span></span><span class="nm">${esc(s.label)}${sk}</span></span>${skb(own, s.label)}</li>`; return }
+    if (s.kind === 'sit') { const m = countOf(s);
+      h += `<li data-i="${i}"${cls ? ` class="${cls}"` : ''}><span class="row">${pl(i, s.label)}<span class="nm">${esc(s.label)}<small>${m ? `定時 ${m} 分` : '不定時'}</small></span></span>${skb(own, s.label)}
       <span class="ctl"><span class="presets">${[0, 10, 15, 20, 40, 60].map(v => `<button data-p="${v}" data-c="${s.id}" aria-pressed="${m === v}">${v || '不定時'}</button>`).join('')}</span><input type="number" inputmode="numeric" min="1" max="${SITMAX}" value="${m || ''}" placeholder="—" data-c="${s.id}" aria-label="打坐分鐘數"> 分</span></li>`; return }
-    n++;
     h += `<li data-i="${i}"${cls ? ` class="${cls}"` : ''}>
-    <span class="row"><span class="no">${n}</span>
-    <span class="nm">${esc(s.label)}<small>${s.free ? `盡力念誦・${fmt(s.end - s.start)}` : s.kind === 'chant' ? `錄音 ${s.cuts.length} 遍・本次 ${countOf(s)} 遍` : fmt(s.end - s.start)}</small></span><button class="pl" data-s="${i}" aria-label="從「${esc(s.label)}」開始播放">▶</button></span>${skb(own, s.label)}
+    <span class="row">${pl(i, s.label)}
+    <span class="nm">${esc(s.label)}<small>${s.free ? `盡力念誦・${fmt(s.end - s.start)}` : s.kind === 'chant' ? `錄音 ${s.cuts.length} 遍・本次 ${countOf(s)} 遍` : fmt(s.end - s.start)}</small></span></span>${skb(own, s.label)}
     ${s.kind === 'chant' && !s.free ? `<span class="ctl"><span class="presets">${[...new Set(s.count === s.cuts.length ? [s.count, 7, 21, 108] : [s.count, s.cuts.length, 7, 21, 108])].map(n => `<button data-p="${n}" data-c="${s.id}" aria-pressed="${countOf(s) === n}"${n === s.count ? ' title="預設遍數"' : ''}>${n === s.count && s.count === s.cuts.length ? '原 ' + n : n}</button>`).join('')}</span><input type="number" inputmode="numeric" min="1" max="1080" value="${countOf(s)}" data-c="${s.id}" aria-label="${esc(s.label)}次數"> 遍</span>` : ''}</li>`;
   });
   $('outline').innerHTML = h || '<li class="txt"><span class="nm">還沒有內容。點上方「編輯」加入練習。</span></li>';
+  markCur();
 }
 // playable sections (text-only items are skipped)
 // 本次略過: in a ritual, any item or any section of an item can be skipped for now (kept for this browser session only, cleared on the next visit)
@@ -654,7 +662,7 @@ function frame() {
   if (cur && document.visibilityState === 'visible') {
     const s = M.sections[cur.si], tb = cur.from + (now() - cur.at) * speed();
     $('sec').textContent = s.group ? `${s.group}・${s.label}` : s.label;
-    for (const li of $('outline').children) li.classList.toggle('cur', +li.dataset.i === cur.si);
+    markCur(cur.si);
     if (s.kind === 'chant' && !s.free) {
       $('rec').textContent = `錄音第 ${cur.rec + 1} 遍${cur.rec === s.cuts.length - 1 && s.cuts.length > 1 ? '（結尾）' : ''}`;
       $('cnt').textContent = cur.n; $('of').textContent = `/ ${cur.N} 遍`;
@@ -729,7 +737,7 @@ function idleView() {
   const s = M.sections[M.order[0]] || { label: '尚無內容', text: '' };
   $('sec').textContent = s.group ? `${s.group}・${s.label}` : s.label; $('rec').textContent = ''; $('cnt').textContent = '—'; $('of').textContent = '準備'; $('bar').style.width = '0';
   lastKey = ''; setArt(s.kind === 'sit' ? SITART : s.pid || PID); $('cap').innerHTML = capHTML(s.text); $('cap').style.transform = 'translateY(0)'; beads(0, Math.max(1, M.order.length));
-  for (const li of $('outline').children) li.classList.remove('cur');
+  markCur(-1);
   setBtns();
 }
 let prepping = false;
@@ -763,7 +771,7 @@ function startSit(si) {
   stopAll(); $('readcue').hidden = true; setFull(false);
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}
   state = 'sit'; S = { si, dur: min * 60, at: Date.now(), url: '', rung: false };
-  for (const li of $('outline').children) li.classList.toggle('cur', +li.dataset.i === si);
+  markCur(si);
   setArt(SITART); $('cap').innerHTML = ''; $('cap').style.transform = 'translateY(0)'; lastKey = ''; lastSit = null;
   const begin = () => {
     if (!S || S.si !== si) return;
@@ -795,7 +803,7 @@ function sitTick() {
   if (document.visibilityState !== 'visible') return;
   const s = M.sections[S.si], min = S.dur / 60;
   $('sec').textContent = s.label; $('rec').textContent = '';
-  for (const li of $('outline').children) li.classList.toggle('cur', +li.dataset.i === S.si);
+  markCur(S.si);
   if (S.dur) {
     $('cnt').textContent = fmt(Math.ceil(Math.max(0, S.dur - el))); $('of').textContent = `/ ${min} 分`;
     beads(Math.min(min, Math.floor(el / 60)), min); $('bar').style.width = Math.min(100, el / S.dur * 100).toFixed(1) + '%';
@@ -835,7 +843,7 @@ function setBtns() {
 function finish(user) {
   const m = !user && marks.find(m => !m.done && m.t >= tEnd - 0.1); // the ritual ends with a reading step
   if (m) { m.done = true; if (m.sit) return startSit(m.si); stopAll(); state = 'idle'; setBtns(); showCue(m); return }
-  $('readcue').hidden = true; stopAll(); state = 'idle'; setBtns(); $('sec').textContent = '圓滿'; $('rec').textContent = ''; $('bar').style.width = '100%'; $('cnt').textContent = '圓滿'; $('of').textContent = lastSit != null ? `已坐 ${fmt(lastSit)}` : ''; beads(1, 1); for (const li of $('outline').children) li.classList.remove('cur'); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none' }
+  $('readcue').hidden = true; stopAll(); state = 'idle'; setBtns(); $('sec').textContent = '圓滿'; $('rec').textContent = ''; $('bar').style.width = '100%'; $('cnt').textContent = '圓滿'; $('of').textContent = lastSit != null ? `已坐 ${fmt(lastSit)}` : ''; beads(1, 1); markCur(-1); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none' }
 function curSection() { return state === 'idle' || !tl.length ? -1 : (cursor() || tl[0]) }
 async function playFrom(si, offset) {
   if (!hasAudio()) return;
@@ -1008,7 +1016,8 @@ async function player(id) {
   if (isSeq) await loadList(); else loadList().catch(() => {});
   const hd = useHd(id);
   M = isSeq ? await seqManifest(id.slice(4), hd) : await practiceManifest(id, '', hd); M.hd = hd;
-  loadSkip(); M.order = M.sections.map((s, i) => i).filter(i => playable(i));
+  loadSkip(); curSi = -1; try { OPEN = new Set(JSON.parse(sessionStorage.getItem('paw:skip:open:' + PID) || '[]')) } catch (e) { OPEN = new Set() }
+  M.order = M.sections.map((s, i) => i).filter(i => playable(i));
   pruneToManifest();
   $('ptitle').textContent = M.title; $('psub').textContent = M.subtitle || ''; document.title = M.title;
   $('pedit').hidden = !isSeq;
@@ -1019,6 +1028,7 @@ async function player(id) {
   if (ret && ret.seq === id) {
     try { sessionStorage.removeItem('paw:ret') } catch (e) {}
     pendingResume = { seq: id, si: ret.si };
+    { const rs = M.sections[ret.si]; if (rs && rs.group && !OPEN.has(String(rs.gi))) { OPEN.add(String(rs.gi)); outline() } }
     const row = $('outline').querySelector(`[data-read="${ret.si}"]`);
     if (row) requestAnimationFrame(() => row.closest('li').scrollIntoView({ block: 'center' }));
   }
@@ -1042,7 +1052,7 @@ async function player(id) {
   prepping = false; setBtns();
   if (pendingResume && pendingResume.seq === id) { // back from a reading step: ready to go on from the next section
     const si = pendingResume.si; pendingResume = null; const nx = fwd(si + 1);
-    if (nx >= 0) { resumeSi = nx; const s = M.sections[nx]; $('sec').textContent = `接著播放：${s.group ? s.group + '・' : ''}${s.label}`; $('go').textContent = '▶ 繼續'; for (const li of $('outline').children) li.classList.toggle('cur', li.querySelector(`[data-s="${nx}"]`) != null) }
+    if (nx >= 0) { resumeSi = nx; const s = M.sections[nx]; $('sec').textContent = `接著播放：${s.group ? s.group + '・' : ''}${s.label}`; $('go').textContent = '▶ 繼續'; markCur(nx) }
   }
 }
 // ---------- 儀軌 editor ----------
@@ -1292,6 +1302,7 @@ $('stop').onclick = () => { stopAll(); state = 'idle'; idleView() };
 $('outline').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.skip) { toggleSkip(b.dataset.skip); return }
+  if (b.dataset.tog) { const k = b.dataset.tog; if (OPEN.has(k)) OPEN.delete(k); else OPEN.add(k); try { sessionStorage.setItem('paw:skip:open:' + PID, JSON.stringify([...OPEN])) } catch (e) {} outline(); return }
   if (b.dataset.read) { const si = +b.dataset.read; stopAll(); state = 'idle'; setBtns(); openRead(si); return }
   if (b.dataset.s) { playFrom(+b.dataset.s); scrollTo({ top: 0, behavior: 'smooth' }) }
   else if (b.dataset.p) setCount(b.dataset.c, +b.dataset.p);
