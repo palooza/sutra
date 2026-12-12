@@ -184,7 +184,7 @@ function installHint() {
 }
 
 // ---------- home: 常用 / 全部 / 藏曆 ----------
-const CATS = ['心咒', '修法', '超度']; // 練習 groups, in display order (practices.json "cat"; "tab": "seq" lists it under 儀軌 instead)
+const CATS = ['心咒', '修法']; // 練習 groups, in display order (practices.json "cat"; "tab": "seq" lists it under 儀軌 instead, "none" only inside 儀軌)
 const card = p => `<a class="pc${p.seq ? ' sq' : ''}" href="#${p.id}"><span class="ic">${esc(p.seq ? '軌' : p.title[0])}${p.img ? `<img src="img/thangka/${p.img}-h.jpg" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
     <span><span class="t">${esc(p.title)}</span>${p.builtin ? '<span class="badge">內建</span>' : ''}${p.kind === 'text' ? '<span class="badge rd">閱讀</span>' : ''}<br><span class="s">${esc(p.subtitle)}</span></span><span class="go">›</span></a>`;
 const starBtn = p => `<button class="star" data-fav="${p.id}" aria-pressed="${isFav(p.id)}" aria-label="${isFav(p.id) ? '從常用移除' : '加入常用'}">${isFav(p.id) ? '★' : '☆'}</button>`;
@@ -213,7 +213,7 @@ function renderHome() {
   const favs = G.favs.map(anyById).filter(Boolean);
   $('favs').innerHTML = favs.map(p => `<li class="pcw" data-id="${p.id}"><button class="grip" aria-label="拖動或用方向鍵調整順序">≡</button>${card(p)}${starBtn(p)}</li>`).join('');
   $('favEmpty').hidden = favs.length > 0; $('favHint').hidden = favs.length < 2;
-  const lib = LIST.filter(p => p.tab !== 'seq'), catOf = p => p.cat || '其他';
+  const lib = LIST.filter(p => !p.tab), catOf = p => p.cat || '其他';
   const cats = [...new Set([...CATS, ...lib.map(catOf)])];
   $('lib').innerHTML = cats.map(c => (ps => ps.length ? `<li class="cat">${esc(c)}</li>` + ps.map(p => `<li class="pcw">${card(p)}${starBtn(p)}</li>`).join('') : '')(lib.filter(p => catOf(p) === c))).join('');
   const sq = q => `<li class="pcw">${card(seqCard(q))}${starBtn(seqCard(q))}</li>`;
