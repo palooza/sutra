@@ -840,6 +840,14 @@ async function player(id) {
   $('pedit').hidden = !isSeq;
   if (isSeq) { const own = M.seq.id.startsWith('u'); $('pedit').textContent = own ? '編輯' : '複製並編輯'; $('pedit').dataset.tip = own ? '編輯這個儀軌' : '內建儀軌不能直接修改，複製一份成為我的儀軌' }
   ui(); idleView();
+  // back from a reading step (完成, ← 返回 or the browser's back): show that step in 順序 and get ready to go on after it
+  let ret = null; try { ret = JSON.parse(sessionStorage.getItem('paw:ret') || 'null') } catch (e) {}
+  if (ret && ret.seq === id) {
+    try { sessionStorage.removeItem('paw:ret') } catch (e) {}
+    pendingResume = { seq: id, si: ret.si };
+    const row = $('outline').querySelector(`[data-read="${ret.si}"]`);
+    if (row) requestAnimationFrame(() => row.closest('li').scrollIntoView({ block: 'center' }));
+  }
   showNotes($('pnotes'), isSeq ? M.seq.items.filter(it => it.p).map(it => it.p) : [id]);
   const total = M.sections.reduce((t, s) => t + (s.kind === 'text' || s.kind === 'read' ? 0 : s.end - s.start), 0);
   await getCtx(total > 2400 ? 16000 : total > 900 ? (hd ? 32000 : 24000) : 0);
@@ -1059,8 +1067,7 @@ $('rspeed').onchange = () => saveG();
 function rstarUI() { const f = isFav(R.id); $('rstar').textContent = f ? '★' : '☆'; $('rstar').setAttribute('aria-pressed', String(f)); $('rstar').setAttribute('aria-label', f ? '從常用移除' : '加入常用'); $('rstar').dataset.tip = f ? '已在常用' : '加入常用' }
 $('rstar').onclick = () => { toggleFav(R.id); rstarUI(); tipFlash($('rstar')) };
 $('rretb').onclick = () => {
-  const r = R.ret; try { sessionStorage.removeItem('paw:ret') } catch (e) {}
-  if (!r) return; pendingResume = { seq: r.seq, si: r.si }; location.hash = r.seq;
+  if (R.ret) location.hash = R.ret.seq;
 };
 async function reader(id) {
   stopAll(); state = 'idle'; rstop();
@@ -1085,7 +1092,7 @@ function route() {
   (id.startsWith('edit:') ? editor(id.slice(5)) : id ? openPractice(id) : home()).catch(e => { $('go').textContent = '載入失敗'; $('sec').textContent = String(e) });
 }
 $('infob').onclick = () => { location.hash = 'about' };
-$('back').onclick = () => { location.hash = $('editor').hidden ? '' : 'seq:' + EID };
+$('back').onclick = () => { location.hash = !$('editor').hidden ? 'seq:' + EID : !$('reader').hidden && R.ret ? R.ret.seq : '' };
 $('go').onclick = go;
 $('prev').onclick = prev;
 $('next').onclick = next;
