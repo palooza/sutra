@@ -28,7 +28,7 @@ function migrateV1(s) { // v1 kept one record per practice: paw:<id> = {startAt,
 function normG(s) {
   const counts = {};
   if (s.counts && typeof s.counts === 'object') for (const [p, c] of Object.entries(s.counts)) if (c && typeof c === 'object') counts[p] = { ...c };
-  return { v: SV, script: s.script === 's' ? 's' : 't', caps: true, view: s.view === 'img' ? 'img' : 'cap', wview: ['cap', 'img'].includes(s.wview) ? s.wview : 'both', awake: s.awake !== false, prate: +s.prate >= PMIN && +s.prate <= PMAX ? Math.round(+s.prate / PSTEP) * PSTEP : 1, rspeed: Math.max(60, Math.min(360, +s.rspeed || 150)), rmode: s.rmode === 'plain' ? 'plain' : 'guide', upd: typeof s.upd === 'boolean' ? s.upd : null,
+  return { v: SV, script: s.script === 's' ? 's' : 't', caps: true, view: s.view === 'img' ? 'img' : 'cap', wview: ['cap', 'img'].includes(s.wview) ? s.wview : 'both', awake: s.awake !== false, prate: +s.prate >= PMIN && +s.prate <= PMAX ? Math.round(+s.prate / PSTEP) * PSTEP : 1, rspeed: Math.max(60, Math.min(360, +s.rspeed || 150)), rmode: s.rmode === 'plain' ? 'plain' : 'guide', upd: typeof s.upd === 'boolean' ? s.upd : null, sitImg: typeof s.sitImg === 'string' ? s.sitImg : '',
     // 計數: current count, lifetime total, round size
     cn: Math.max(0, s.cn | 0), ctot: Math.max(s.cn | 0, s.ctot | 0), cgoal: s.cgoal === 21 ? 21 : 108, tab: TABS.includes(s.tab) ? s.tab : '',
     favs: Array.isArray(s.favs) ? [...new Set(s.favs.filter(x => typeof x === 'string'))] : [], counts,
@@ -56,7 +56,7 @@ async function importG(file) {
   for (const q of n.seqs) if (!ids.has(q.id)) G.seqs.push(q); else Object.assign(G.seqs.find(x => x.id === q.id), q);
   G.favs = [...new Set([...n.favs, ...G.favs])]; G.hd = [...new Set([...n.hd, ...G.hd])];
   for (const [p, c] of Object.entries(n.counts)) G.counts[p] = { ...(G.counts[p] || {}), ...c };
-  for (const k of ['script', 'caps', 'view', 'awake', 'prate', 'rspeed', 'rmode']) G[k] = n[k];
+  for (const k of ['script', 'caps', 'view', 'awake', 'prate', 'rspeed', 'rmode', 'sitImg']) G[k] = n[k];
   if (n.ctot > G.ctot) { G.cn = n.cn; G.ctot = n.ctot; G.cgoal = n.cgoal }
   saveG(); $('bakmsg').textContent = `已還原：常用 ${n.favs.length} 項、我的儀軌 ${n.seqs.length} 個。`; setTimeout(() => location.reload(), 900);
 }
@@ -415,9 +415,12 @@ const imgOf = pid => (LIST.find(p => p.id === String(pid).split('~')[0]) || {}).
 // Narrow screens show captions or the image (G.view); wide landscape screens can show both side by side (G.wview, default both).
 const WIDE = matchMedia('(min-width: 960px) and (orientation: landscape)');
 let artPid = '';
+// 打坐 shows a deity image of the person's choice (G.sitImg), never captions
+const SITART = '@sit', SITIMGS = ['shijia', 'guanyin', 'wenshu', 'dizang', 'amituo', 'yaoshi', 'lvdumu', 'lianshi', 'jingang-saduo', 'dari', 'pilu', 'baisangai', 'molizhi', 'boruo'];
+const sitImg = () => SITIMGS.includes(G.sitImg) ? G.sitImg : 'shijia';
 function setArt(pid) {
-  artPid = pid;
-  const k = imgOf(pid), v = WIDE.matches ? G.wview : G.view;
+  artPid = pid; const sit = pid === SITART; $('artpick').hidden = !sit;
+  const k = sit ? sitImg() : imgOf(pid), v = sit ? 'img' : WIDE.matches ? G.wview : G.view;
   const img = !!k && v !== 'cap', cap = !img || v === 'both', card = $('cap').closest('.card'), was = card.className;
   $('art').hidden = !img; $('cap').parentNode.hidden = !cap; card.classList.toggle('split', img && cap);
   for (const b of $('viewmode').children) b.setAttribute('aria-pressed', String(b.dataset.v === 'img' ? img : cap));
@@ -673,7 +676,7 @@ function stopAll() {
 function idleView() {
   const s = M.sections[M.order[0]] || { label: '尚無內容', text: '' };
   $('sec').textContent = s.group ? `${s.group}・${s.label}` : s.label; $('rec').textContent = ''; $('cnt').textContent = '—'; $('of').textContent = '準備'; $('bar').style.width = '0';
-  lastKey = ''; setArt(s.pid || PID); $('cap').innerHTML = capHTML(s.text); $('cap').style.transform = 'translateY(0)'; beads(0, Math.max(1, M.order.length));
+  lastKey = ''; setArt(s.kind === 'sit' ? SITART : s.pid || PID); $('cap').innerHTML = capHTML(s.text); $('cap').style.transform = 'translateY(0)'; beads(0, Math.max(1, M.order.length));
   for (const li of $('outline').children) li.classList.remove('cur');
   setBtns();
 }
@@ -686,7 +689,7 @@ let prepping = false;
 // so the end bell rings on time with the screen locked (iOS keeps an audio element playing; timers it may stop).
 // An open sit plays bell1, then loops a minute of silence, which keeps the app alive and on the lock screen.
 // If the audio was stopped (a phone call, …), the wall clock rings bell3 as soon as the page runs again.
-let S = null, sitT = 0, SND = null, SNDV = null;
+let S = null, sitT = 0, SND = null, SNDV = null, lastSit = null; // lastSit: seconds sat, shown under 圓滿
 const SFR = 576 / 22050; // one MPEG-2 Layer III frame (sounds/*.mp3 are 22.05 kHz mono; tools/make_bell.py)
 const loadSnd = () => SND || (SND = Promise.all(['bell1', 'bell3', 'silence'].map(n => fetch(`sounds/${n}.mp3`).then(r => { if (!r.ok) throw new Error(n); return r.arrayBuffer() })))
   .then(([b1, b3, z]) => (SNDV = { b1: new Uint8Array(b1), b3: new Uint8Array(b3), z: new Uint8Array(z), n1: mp3Frames(new Uint8Array(b1)) })).catch(e => { SND = null; throw e }));
@@ -709,7 +712,7 @@ function startSit(si) {
   try { if (navigator.audioSession) navigator.audioSession.type = 'playback' } catch (e) {}
   state = 'sit'; S = { si, dur: min * 60, at: Date.now(), url: '', rung: false };
   for (const li of $('outline').children) li.classList.toggle('cur', +li.dataset.i === si);
-  setArt(s.pid || PID); $('cap').innerHTML = ''; $('cap').style.transform = 'translateY(0)'; lastKey = '';
+  setArt(SITART); $('cap').innerHTML = ''; $('cap').style.transform = 'translateY(0)'; lastKey = ''; lastSit = null;
   const begin = () => {
     if (!S || S.si !== si) return;
     // timed: the end bell starts exactly dur seconds after the start bell
@@ -759,8 +762,9 @@ function endSit() {
   if (!S) return;
   const si = S.si, el = S.dur ? Math.min(sitEl(), S.dur) : sitEl(), n = fwd(si + 1);
   clearSit();
+  lastSit = el;
   if (n >= 0) return playFrom(n);
-  finish(true); $('rec').textContent = `已坐 ${fmt(el)}`;
+  finish(true);
 }
 function clearSit() {
   if (!S) return;
@@ -778,7 +782,7 @@ function setBtns() {
 function finish(user) {
   const m = !user && marks.find(m => !m.done && m.t >= tEnd - 0.1); // the ritual ends with a reading step
   if (m) { m.done = true; if (m.sit) return startSit(m.si); stopAll(); state = 'idle'; setBtns(); showCue(m); return }
-  $('readcue').hidden = true; stopAll(); state = 'idle'; setBtns(); $('sec').textContent = '圓滿'; $('rec').textContent = ''; $('bar').style.width = '100%'; $('cnt').textContent = '圓滿'; $('of').textContent = ''; beads(1, 1); for (const li of $('outline').children) li.classList.remove('cur'); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none' }
+  $('readcue').hidden = true; stopAll(); state = 'idle'; setBtns(); $('sec').textContent = '圓滿'; $('rec').textContent = ''; $('bar').style.width = '100%'; $('cnt').textContent = '圓滿'; $('of').textContent = lastSit != null ? `已坐 ${fmt(lastSit)}` : ''; beads(1, 1); for (const li of $('outline').children) li.classList.remove('cur'); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none' }
 function curSection() { return state === 'idle' || !tl.length ? -1 : (cursor() || tl[0]) }
 async function playFrom(si, offset) {
   if (!hasAudio()) return;
@@ -823,7 +827,7 @@ async function playFrom(si, offset) {
 }
 async function go() {
   if (state === 'sit') return endSit();
-  if (state === 'idle') { const r = resumeSi; resumeSi = -1; return playFrom(r >= 0 ? r : M.order[0] ?? 0) }
+  if (state === 'idle') { const r = resumeSi; resumeSi = -1; if (r < 0) lastSit = null; return playFrom(r >= 0 ? r : M.order[0] ?? 0) }
   if (state === 'play') {
     state = 'pause';
     if (mode === 'media') { switching = true; AUD.pause(); switching = false } else await ctx.suspend();
@@ -946,7 +950,7 @@ async function player(id) {
   for (const sec of ['home', 'editor', 'reader', 'about']) $(sec).hidden = true; rstop();
   $('player').hidden = false; $('back').hidden = false; document.querySelector('main').classList.remove('tabsOn'); window.scrollTo(0, 0);
   bufs = {}; $('go').disabled = true; $('go').textContent = '載入中…'; $('stop').disabled = true; $('prev').disabled = true; $('next').disabled = true;
-  PID = id; if (media) { URL.revokeObjectURL(media.url); media = null } AUD.removeAttribute('src'); AUD.load(); mode = 'media';
+  PID = id; lastSit = null; if (media) { URL.revokeObjectURL(media.url); media = null } AUD.removeAttribute('src'); AUD.load(); mode = 'media';
   const isSeq = id.startsWith('seq:');
   if (isSeq) await loadList(); else loadList().catch(() => {});
   const hd = useHd(id);
@@ -1237,9 +1241,15 @@ $('fsb').onclick = () => setFull(!document.body.classList.contains('full'));
 document.addEventListener('fullscreenchange', () => { if (!document.fullscreenElement) setFull(false) });
 addEventListener('resize', () => { if (document.body.classList.contains('full') || $('cap').closest('.card').classList.contains('split')) recenter() });
 $('art').onclick = () => zoom($('art').dataset.k);
+$('artpick').onclick = async () => {
+  const A = await loadArt(), cur = sitImg();
+  $('picks').innerHTML = SITIMGS.filter(k => A[k]).map(k => `<button data-k="${k}" aria-pressed="${k === cur}"><img src="img/thangka/${k}-h.jpg" alt=""><span>${esc(A[k].name || k)}</span></button>`).join('');
+  $('pick').hidden = false;
+};
+$('pick').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { G.sitImg = b.dataset.k; saveG(); if (artPid === SITART) setArt(SITART) } $('pick').hidden = true };
 $('rart').onclick = () => zoom(imgOf(R.id));
 $('zoom').onclick = e => { if (!e.target.closest('a')) $('zoom').hidden = true };
-addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('zoom').hidden) $('zoom').hidden = true; else setFull(false) });
+addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('pick').hidden) $('pick').hidden = true; else if (!$('zoom').hidden) $('zoom').hidden = true; else setFull(false) });
 // speed: ‹ › step by 0.05 (as YouTube's custom speed) from 0.5 to 2; the middle resets to 常速.
 // The audio element changes at once; live mode restarts the section at the new speed once the taps settle.
 let rateT = 0;
