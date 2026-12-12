@@ -56,6 +56,8 @@ Audio practice (`data/<id>/manifest.json`):
 }
 ```
 
+A chant section with `"free": true` is 盡力念誦: recited too fast to follow or count. Its text is shown whole with no colouring, the beads and counter do not step, the bar runs once over the whole section, the recording plays through once and its count cannot be set.
+
 Chant playback rule: the last recorded repetition usually ends with a long closing song, so it is always played as the final repetition. For a count of N, the player loops repetitions 1 … K-1 in order for N-1 times, then plays repetition K. Latin syllables such as `ra` are a single caption token.
 
 Text-only practice (`kind: "text"`): sections are `{id, kind: prayer|chant|note, label, text, count}` with no timings. Generate them with `tools/build_reading.py` from `texts/rituals/*.txt` blocks headed `# prayer: label × N`, `# chant: label × N`, `# note: label`. A chant without `× N` defaults to 3.
