@@ -17,7 +17,7 @@ FPS = 50.0
 VOCAB = {c: i for i, c in enumerate(['<blank>', '<pad>', '</s>', '<unk>'] + list("aienoutsrmkldghybpwcvjzf'qx"))}
 NEG = -1e30
 # readings the teacher actually uses for mantra characters (override pypinyin)
-READ = {'嗡': 'om', '吽': 'hum', '唄': 'bei', '咩': 'mei', '南': 'na', '無': 'mo', '啊': 'a', '阿': 'a'}
+READ = {'嗡': 'ong', '吽': 'hong', '唄': 'bei', '咩': 'mei', '南': 'na', '無': 'mo', '啊': 'a', '阿': 'a'}
 
 def tokens(text, read=None):
     """-> [(char_index, letters)] one per caption token (Han character or Latin syllable)."""
