@@ -1,5 +1,28 @@
 [
  {
+  "id": "dazuo",
+  "title": "打坐儀軌",
+  "subtitle": "四無量心・長音六字大明咒・打坐・迴向",
+  "items": [
+   {
+    "k": "a",
+    "p": "siwuliang"
+   },
+   {
+    "k": "b",
+    "p": "liuzi-changdiao"
+   },
+   {
+    "k": "c",
+    "p": "dazuo"
+   },
+   {
+    "k": "d",
+    "p": "dazuo-huixiang"
+   }
+  ]
+ },
+ {
   "id": "qianchu",
   "title": "遣除違緣障礙儀軌",
   "subtitle": "依《修法——遣除違緣》・蘭老師錄音",
