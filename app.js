@@ -139,7 +139,7 @@ function updPref(v) { // the service worker reads this before installing a new v
 }
 if (!self.BUNDLED && 'serviceWorker' in navigator) {
   const hadCtrl = !!navigator.serviceWorker.controller;
-  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtrl) $('upd').hidden = false });
+  navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtrl) updReady('有新版本，點一下更新') });
   updPref(autoUpd() ? '1' : '0').then(() => navigator.serviceWorker.register('sw.js')).then(reg => {
     REG = reg; offlineStatus();
     const check = () => { if (autoUpd()) reg.update().catch(() => {}) };
@@ -147,38 +147,26 @@ if (!self.BUNDLED && 'serviceWorker' in navigator) {
     setInterval(check, 3600e3);
   }).catch(() => {});
 }
-if (self.BUNDLED) { $('offi').hidden = true; if (autoUpd()) setTimeout(() => checkUpd(true), 3000) }
+if (self.BUNDLED) { if (autoUpd()) setTimeout(() => checkUpd(true), 3000) }
 async function checkUpd(quiet) {
-  const say = t => { if (!quiet) $('updmsg').textContent = t };
+  const say = t => { if (quiet) return; $('updmsg').textContent = t; if (!$('upd').classList.contains('ready')) { $('upd').dataset.tip = t; tipFlash($('upd')) } };
   say('檢查中…');
   try {
     if (self.BUNDLED) {
       const t = await (await fetch(self.UPDATE_URL + '?t=' + Date.now(), { cache: 'no-store' })).text(), v = (t.match(/APP_VERSION\s*=\s*'([^']+)'/) || [])[1];
-      if (v && v > self.APP_VERSION) { $('upd').hidden = false; $('upd').dataset.tip = $('updmsg').textContent = `有新版本 ${v}，請向分享給你的人索取新的安裝檔。` }
+      if (v && v > self.APP_VERSION) { updReady(`有新版本 ${v}，請向分享給你的人索取新的安裝檔。`); say(`有新版本 ${v}，請向分享給你的人索取新的安裝檔。`) }
       else say('已是最新版本。');
       return;
     }
     if (!REG) return say('無法檢查更新。');
     await updPref('once:' + (autoUpd() ? '1' : '0')); await REG.update();
-    if (REG.installing || REG.waiting) say('正在下載新版本，完成後右上角會出現 ↻。');
+    if (REG.installing || REG.waiting) say('正在下載新版本，完成後 ↻ 會出現紅點，再點一下即更新。');
     else { say('已是最新版本。'); updPref(autoUpd() ? '1' : '0') }
   } catch (e) { say('無法連線，請稍後再試。'); if (!self.BUNDLED) updPref(autoUpd() ? '1' : '0') }
 }
 $('autoupd').onchange = () => { G.upd = $('autoupd').checked; saveG(); if (!self.BUNDLED) updPref(G.upd ? '1' : '0'); $('updmsg').textContent = '' };
 $('updnow').onclick = () => checkUpd(false);
-async function offlineStatus() {
-  if (self.BUNDLED || !('caches' in window) || !LIST.length) return;
-  let ok = 0;
-  for (const p of LIST) {
-    let all = true;
-    for (const f of p.files) if (!(await caches.match(`data/${p.id}/${f}`))) all = false;
-    if (all) ok++;
-  }
-  const done = ok === LIST.length, tip = done ? '全部練習已下載，可離線使用' : `正在下載，以便離線使用（${ok}/${LIST.length}）`;
-  $('offi').dataset.tip = tip; $('offi').setAttribute('aria-label', tip);
-  $('offmark').setAttribute('d', done ? 'M8 12.5l2.2 2.2L14.5 10' : 'M11 10v5m-2.2-2.2L11 15l2.2-2.2');
-  if (!done) setTimeout(offlineStatus, 3000);
-}
+function offlineStatus() {} // the offline-download icon was removed (2026-12-12); the service worker still caches everything
 function tipFlash(el) { el.classList.add('tip-on'); clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove('tip-on'), 2500) }
 function installHint() {
   const standalone = self.BUNDLED || matchMedia('(display-mode: standalone)').matches || navigator.standalone;
@@ -224,11 +212,15 @@ function renderHome() {
   const cats = [...new Set([...CATS, ...lib.map(catOf)])];
   $('lib').innerHTML = lib.filter(p => p.top).map(p => `<li class="pcw">${card(p)}${starBtn(p)}</li>`).join('') + cats.map(c => (ps => ps.length ? `<li class="cat">${esc(c)}</li>` + ps.map(p => `<li class="pcw">${card(p)}${starBtn(p)}</li>`).join('') : '')(lib.filter(p => !p.top && catOf(p) === c))).join('');
   const sq = q => `<li class="pcw">${card(seqCard(q))}${starBtn(seqCard(q))}</li>`;
-  $('seqs').innerHTML = RIT.map(sq).join('') + LIST.filter(p => p.tab === 'seq').map(p => `<li class="pcw">${card(p)}${starBtn(p)}</li>`).join('') + G.seqs.map(sq).join('');
+  $('seqs').innerHTML = RIT.map(sq).join('') + LIST.filter(p => p.tab === 'seq').map(p => `<li class="pcw">${card(p)}${starBtn(p)}</li>`).join('') + G.seqs.map(q => `<li class="pcw">${card(seqCard(q))}<button class="star del" data-del="${q.id}" aria-label="刪除「${esc(q.title)}」" data-tip="刪除"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5.5h13M8 5.5V3.5h4v2M5.5 5.5l.8 11h7.4l.8-11M8.5 8.5v5M11.5 8.5v5"/></svg></button>${starBtn(seqCard(q))}</li>`).join('');
   if (tab === 'cal') calendar();
 }
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { G.tab = b.dataset.t; saveG(); renderHome(); scrollTo(0, 0) } };
 $('home').addEventListener('click', e => {
+  const d = e.target.closest('.del[data-del]');
+  if (d) { // two taps: the first turns it red and asks, the second deletes
+    if (!d.classList.contains('armed')) { d.classList.add('armed'); d.dataset.tip = '再點一次刪除'; tipFlash(d); setTimeout(() => { d.classList.remove('armed'); d.dataset.tip = '刪除' }, 4000); return }
+    delSeq(d.dataset.del); renderHome(); return }
   const b = e.target.closest('.star[data-fav]'); if (!b) return;
   toggleFav(b.dataset.fav); renderHome();
 });
@@ -1104,8 +1096,9 @@ $('edone').onclick = () => { location.hash = 'seq:' + EID };
 $('edel').onclick = () => {
   const b = $('edel');
   if (!b.dataset.armed) { b.dataset.armed = '1'; b.textContent = '再點一次確認刪除'; setTimeout(() => { b.dataset.armed = ''; b.textContent = '刪除' }, 4000); return }
-  G.seqs = G.seqs.filter(q => q.id !== EID); G.favs = G.favs.filter(f => f !== 'seq:' + EID); delete G.counts['seq:' + EID]; saveG(); G.tab = 'seq'; location.hash = '';
+  delSeq(EID); G.tab = 'seq'; saveG(); location.hash = '';
 };
+function delSeq(id) { G.seqs = G.seqs.filter(q => q.id !== id); G.favs = G.favs.filter(f => f !== 'seq:' + id); delete G.counts['seq:' + id]; saveG() }
 $('newseq').onclick = () => { const q = newSeq(); location.hash = 'edit:' + q.id };
 $('pedit').onclick = () => {
   const q = M && M.seq; if (!q) return;
@@ -1367,8 +1360,12 @@ $('cap').addEventListener('click', e => {
 $('rcskip').onclick = () => { $('readcue').hidden = true; if (cue) resumeAfter(cue.si) };
 function resumeAfter(si) { if (fwd(si + 1) < 0) finish(); else playFrom(si + 1) }
 $('pstar').onclick = () => { toggleFav(PID); ui(); tipFlash($('pstar')) };
-$('offi').onclick = () => tipFlash($('offi'));
-$('upd').onclick = () => { if (self.BUNDLED) location.hash = 'settings'; else location.reload() };
+// ↻ (always at the top right): a tap checks for a new version; once one is ready (red dot) a tap reloads into it
+function updReady(tip) { const u = $('upd'); u.classList.add('ready'); u.dataset.tip = tip; u.setAttribute('aria-label', tip) }
+$('upd').onclick = () => {
+  if ($('upd').classList.contains('ready')) { if (self.BUNDLED) location.hash = 'settings'; else location.reload(); return }
+  checkUpd(false);
+};
 for (const b of document.querySelectorAll('.lang button')) b.onclick = () => setScript(b.dataset.sc);
 if (G.script === 's') setScript('s');
 addEventListener('hashchange', route);
