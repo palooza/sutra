@@ -12,7 +12,7 @@ FIX = {
     # the teacher sings the Chinese reading 嚩日囉 馱都 鑁 (fu ri la tuo du wan), not 班雜 達都
     'dari': ('xin', '嗡 縛日拉 馱都 旺', 'ong fu ri la tuo du wan'),
     # the ending is sung 娑婆訶 (so ba ha), three syllables, not 梭哈
-    'dizang': ('xin', '嗡 巴拉末林陀寧 娑婆訶', 'ong ba la mo ring don yong so ba ha'),
+    'dizang': ('xin', '唵 缽囉末鄰陀寧 娑婆訶', 'ong ba la mo ring don yong so ba ha'),
 }
 LEAD = 0.3
 for pid in (sys.argv[2:] or FIX):
