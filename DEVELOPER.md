@@ -16,7 +16,7 @@ Phones need HTTPS (GitHub Pages) to install the app and use it offline. Add `?de
 | --- | --- |
 | `index.html` | Markup and CSS for every screen (home tabs 常用 / 練習 / 儀軌 / 藏曆 / 計數, player, reader, ritual editor). |
 | `app.js` | All app logic: library, player, reader, ritual playlists, Tibetan calendar UI, settings, service-worker status. |
-| `counter.js` | The 計數 tab: tap counter whose points trace a figure per round (figures are stroke groups in unit coordinates; points are spread over them by length). State lives in the settings record as `cn` (count), `ctot` (lifetime total), `cgoal` (21 or 108). |
+| `counter.js` | The 計數 tab: tap counter whose points trace a figure per round (figures are stroke groups in unit coordinates; points are spread over them by length). State lives in the settings record as `cn` (count), `cgoal` (21 or 108), `cpat` ('' takes turns, or a figure id). |
 | `sw.js` | Service worker. Precaches the shell and every practice listed in `practices.json`. HD recordings are not precached: they are cached in a separate `hd` cache (kept across updates) the first time they are played. |
 | `practices.json` | List of practices: `{id, title, subtitle, kind?, img?, files[]}`. `kind: "text"` marks a reading-only practice. `files` are fetched from `data/<id>/` and precached. |
 | `rituals.json` | Built-in 儀軌 playlists: `{id, title, subtitle, items[]}`; an item is `{k, p}` (practice id) or `{k, t}` (text-only step, skipped in playback). `k` is a unique key within the ritual. |

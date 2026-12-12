@@ -165,6 +165,12 @@ main:has(#home.cnt:not([hidden])){padding-bottom:0}
 .cctl .seg{gap:0;border:1px solid var(--line);border-radius:999px;overflow:hidden}
 .cctl .seg button{border:0;border-radius:0;min-height:36px}
 .cctl .seg button[aria-pressed=true]{background:#ffffff1a;color:var(--gold2)}
+.cpats{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(150px + env(safe-area-inset-bottom));z-index:12;width:min(92vw,440px);display:grid;grid-template-columns:repeat(4,1fr);gap:6px;padding:10px;border-radius:16px;background:#10142af2;border:1px solid var(--line);box-shadow:0 16px 40px #000a}
+.cpats[hidden]{display:none}
+.cpats button{min-height:0;padding:6px 2px;border-radius:12px;border:1px solid transparent;display:grid;justify-items:center;gap:2px;font-size:12px;color:var(--dim)}
+.cpats button canvas{width:56px;height:56px}
+.cpats button[aria-pressed=true]{border-color:var(--gold);color:var(--gold2);background:#ffffff0d}
+#p-cnt{position:relative}
 #creset.arm{border-color:#e2483d;color:#f3b0a8}
 /* calendar */
 .calh{display:flex;align-items:center;gap:8px;margin:6px 0 10px}
@@ -361,8 +367,9 @@ li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
     <div class="pane" id="p-cnt" hidden>
       <div class="ctap" id="ctap" role="button" aria-label="點一下計數一遍"><canvas id="ccv"></canvas><p class="cfig" id="cfig" aria-live="polite"></p></div>
       <div class="cnum" id="cnum" aria-live="polite">0</div>
-      <div class="cin"><span id="cin"></span><span id="ctot"></span></div>
-      <div class="cctl"><button id="cminus" aria-label="減一">− 1</button><span class="seg" id="cgoal" role="group" aria-label="一圈"><button data-g="21">21</button><button data-g="108">108</button></span><button id="creset">歸零</button></div>
+      <div class="cin"><span id="cin"></span></div>
+      <div class="cctl"><button id="cminus" aria-label="減一">− 1</button><span class="seg" id="cgoal" role="group" aria-label="一圈"><button data-g="21">21</button><button data-g="108">108</button></span><button id="cpat" aria-expanded="false" aria-controls="cpats">圖案</button><button id="creset">歸零</button></div>
+      <div class="cpats" id="cpats" hidden role="group" aria-label="圖案"></div>
       <label id="chap" hidden><input type="checkbox" switch></label>
     </div>
     <nav id="tabs" role="tablist">
@@ -398,7 +405,7 @@ li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
       <li><b>儀軌</b>：把幾個練習串成一套。內建儀軌可以「複製並編輯」成自己的。播放到閱讀的部分會暫停，讀完按「回到儀軌」接著播放。</li>
       <li><b>閱讀</b>：「引導閱讀」依你設定的速度逐字上色、自動捲動；遇到觀想或提示會停下。持咒 7 遍以上會出現計數器，點螢幕任意處計數一遍。也可以改成「自行閱讀」。</li>
       <li><b>藏曆</b>：顯示今天的藏曆日期、龍王日和節日，點日期看詳細。</li>
-      <li><b>計數</b>：點畫面任意處計數一遍，光點一圈下來會排成吉祥圖案（壇城、生命之花、吉祥結、金剛杵、法輪、蓮花）。一圈可選 21 或 108；歸零要連按兩下，「累計」不會被歸零。</li>
+      <li><b>計數</b>：點畫面任意處計數一遍，光點一圈下來會排成吉祥圖案（壇城、生命之花、吉祥結、金剛杵、法輪、蓮花、喜旋三角）。一圈可選 21 或 108；「圖案」可選每圈輪替，或固定一種圖案；歸零要連按兩下。</li>
       <li><b>播放</b>：鎖定螢幕後仍會繼續播放，可在鎖定畫面暫停或切換段落。電腦上可用鍵盤：空白鍵暫停／繼續，← → 上一段／下一段。</li>
       <li><b>離線與更新</b>：右上角雲朵表示是否已全部下載；有新版本時會出現 ↻，點一下更新。更新不會清除你的設定。關掉下方的「自動檢查更新」就會停在目前的版本，需要時再按「立即檢查」。</li>
       <li><b>iPhone</b>：請一律從主畫面的圖示打開。Safari 分頁和主畫面 App 的設定是分開存放的；刪掉主畫面圖示再加回來，設定也會重新開始。</li>

@@ -23,38 +23,74 @@ function petal(a, r0, r1, w) {
 }
 const bindu = { strokes: [[[0, 0]]], dot: true };
 const FIGS = [
-  { name: '壇城', groups: () => [bindu,
+  { id: 'mandala', name: '壇城', groups: () => [bindu,
     { strokes: [circle(0, 0, .13)] },
     { strokes: around(8, a => petal(a, .15, .42, .07)) },
     { strokes: [circle(0, 0, .47)] },
     { strokes: around(4, a => rot(gateSide(.64), a + Math.PI / 2)), mid: true },
     { strokes: [circle(0, 0, .93)], fill: true }] },
-  { name: '生命之花', groups: () => [bindu,
+  { id: 'flower', name: '生命之花', groups: () => [bindu,
     { strokes: [circle(0, 0, .3)] },
     { strokes: around(6, a => circle(...P(.3, a), .3, a)) },
     { strokes: around(6, a => circle(...P(.3 * Math.sqrt(3), a + Math.PI / 6), .3, a + Math.PI / 6)) },
     { strokes: around(6, a => circle(...P(.6, a), .3, a)) },
     { strokes: [circle(0, 0, .9)], fill: true }] },
-  { name: '吉祥結', groups: () => knot() },
-  { name: '十字金剛杵', groups: () => [bindu,
+  { id: 'knot', name: '吉祥結', groups: () => knot() },
+  { id: 'vajra', name: '十字金剛杵', groups: () => [bindu,
     { strokes: [circle(0, 0, .1)] },
     { strokes: around(4, a => rot([[.14, 0], [.88, 0]], a)) },
     { strokes: around(4, a => rot(arc(.1, 0, .2, -1.1, 1.1, 20), a)) },
     { strokes: around(4, a => [rot(quad([.32, .1], [.56, .36], [.86, .03]), a), rot(quad([.32, -.1], [.56, -.36], [.86, -.03]), a)]).flat() },
     { strokes: [circle(0, 0, .95)], fill: true }] },
-  { name: '法輪', groups: () => [bindu,
+  { id: 'wheel', name: '法輪', groups: () => [bindu,
     { strokes: [circle(0, 0, .1)] },
     { strokes: around(3, a => arc(...P(.05, a), .15, a - .3, a + 2.2, 20)) },
     { strokes: around(8, a => [P(.24, a), P(.68, a)]) },
     { strokes: [circle(0, 0, .72)] },
     { strokes: around(8, a => petal(a, .8, .95, .035)) },
     { strokes: [circle(0, 0, .79)], fill: true }] },
-  { name: '蓮花', groups: () => [bindu,
+  { id: 'lotus', name: '蓮花', groups: () => [bindu,
     { strokes: [circle(0, 0, .12)] },
     { strokes: around(8, a => petal(a, .14, .5, .1)) },
     { strokes: around(8, a => petal(a, .3, .8, .15), -Math.PI / 2 + Math.PI / 8) },
     { strokes: [circle(0, 0, .9)], fill: true }] },
+  { id: 'gankyil', name: '喜旋三角', fixed: n => gankyil(n) },
 ];
+// 喜旋三角: a triangle of golden tiles with its middle cut away (as a Sierpiński step), three joined
+// spirals in the opening, and small triangles around it. Points sit on a lattice, so they are placed
+// directly rather than spread along strokes.
+function gankyil(N) {
+  const big = N >= 108, n = big ? 12 : 4, R = .6, h = n / 2;
+  const V = [P(R, -Math.PI / 2), P(R, Math.PI * 5 / 6), P(R, Math.PI / 6)]; // apex, bottom left, bottom right
+  const bary = (a, b, c) => [(a * V[0][0] + b * V[1][0] + c * V[2][0]) / (n - 1), (a * V[0][1] + b * V[1][1] + c * V[2][1]) / (n - 1)];
+  const strokes = [], pts = [], add = (x, y, si) => pts.push({ x, y, s: si, d: 0 });
+  // three spirals around the centre, each turning out from its own eye
+  const per = big ? 3 : 2, sp = [];
+  for (let k = 0; k < 3; k++) {
+    const a0 = -Math.PI / 2 + k * TAU / 3, c = P(.06, a0), st = [];
+    for (let i = 0; i <= 40; i++) { const t = i / 40, r = .008 + .052 * t, a = a0 + Math.PI + t * TAU * 1.25; st.push([c[0] + r * Math.cos(a), c[1] + r * Math.sin(a)]) }
+    strokes.push(st); sp.push(st);
+  }
+  for (let j = 0; j < per; j++) sp.forEach((st, k) => { const p = at(st, len(st) * (j + 1) / (per + .3)); add(p[0], p[1], k) });
+  // the big triangle, apex first, row by row
+  const tri = strokes.length; strokes.push([V[0], V[1], V[2], V[0]]);
+  const m = [bary(h, h, 0), bary(0, h, h), bary(h, 0, h)]; strokes.push([m[0], m[1], m[2], m[0]]);
+  for (let row = 0; row < n; row++) for (let b = 0; b <= row; b++) {
+    const a = n - 1 - row, c = row - b;
+    if (a >= h || b >= h || c >= h) { const [x, y] = bary(a, b, c); add(x, y, tri) }
+  }
+  // small triangles in a ring
+  const rows = big ? 3 : 1, gap = .075, ring = [];
+  for (let k = 0; k < 6; k++) {
+    const a = -Math.PI / 2 + Math.PI / 6 + k * Math.PI / 3, c = P(.8, a), u = [0, -1], v = [1, 0], q = []; // upright, as small pyramids
+    for (let r = 0; r < rows; r++) for (let i = 0; i <= r; i++) { const along = (rows - 1) / 2 - r, side = i - r / 2; q.push([c[0] + (u[0] * along * .87 + v[0] * side) * gap, c[1] + (u[1] * along * .87 + v[1] * side) * gap]) }
+    const e = rows * gap * .62, tip = [c[0] + u[0] * e, c[1] + u[1] * e], b1 = [c[0] - u[0] * e * .8 + v[0] * e * 1.05, c[1] - u[1] * e * .8 + v[1] * e * 1.05], b2 = [c[0] - u[0] * e * .8 - v[0] * e * 1.05, c[1] - u[1] * e * .8 - v[1] * e * 1.05];
+    ring.push({ q, si: strokes.length }); strokes.push([tip, b1, b2, tip]);
+  }
+  for (let j = 0; j < ring[0].q.length; j++) ring.forEach(t => add(t.q[j][0], t.q[j][1], t.si));
+  while (pts.length < N) add(0, 0, 0); // never short of points
+  return { strokes, pts: pts.slice(0, N), name: '喜旋三角', tile: true };
+}
 function gateSide(h) { // one side of a square courtyard (y = -h), with a T-shaped gate in its middle
   const g = .1, d = .07;
   return [[-h, -h], [-g, -h], [-g, -h - d], [-g - .05, -h - d], [-g - .05, -h - 2 * d], [g + .05, -h - 2 * d], [g + .05, -h - d], [g, -h - d], [g, -h], [h, -h]];
@@ -80,6 +116,7 @@ const closed = st => st.length > 2 && segLen(st[0], st[st.length - 1]) < 1e-6;
 // the `fill` group takes the remainder. Returns [{x, y, s, d}] in drawing order, plus the strokes.
 function layout(fig, N) {
   const key = fig.name + N; if (figCache[key]) return figCache[key];
+  if (fig.fixed) return figCache[key] = fig.fixed(N);
   const gs = fig.groups().map(g => ({ ...g, L: g.strokes.map(len) }));
   const total = gs.reduce((a, g) => a + (g.dot ? 0 : g.L.reduce((x, y) => x + y, 0)), 0), fixed = gs.filter(g => g.dot).length;
   let k; const fi = gs.findIndex(g => g.fill), m = gs[fi].strokes.length;
@@ -106,7 +143,7 @@ function layout(fig, N) {
 // ---------- state ----------
 const goal = () => G.cgoal === 21 ? 21 : 108;
 const round = n => Math.floor(Math.max(0, n - 1) / goal()); // the round the n-th tap belongs to
-const figOf = r => layout(FIGS[r % FIGS.length], goal());
+const figOf = r => { const f = FIGS.find(f => f.id === G.cpat); return layout(f || FIGS[r % FIGS.length], goal()) }; // cpat: one figure, or '' to take turns
 const inRound = n => n === 0 ? 0 : (n - 1) % goal() + 1;
 
 // ---------- drawing ----------
@@ -145,7 +182,9 @@ function drawFig(F, lit, t, alpha, full) {
   for (let i = 0; i < lit; i++) {
     const p = F.pts[i], tw = .78 + .22 * Math.sin(t / 1400 + i * 2.39), k = (full ? .9 + .5 * full : 1) * tw * alpha, sz = g * (.55 + .1 * (full || 0));
     if (fx.some(f => f.kind === 'fly' && f.i === i && f.fig === F)) continue;
-    cx.globalAlpha = Math.min(1, k); cx.drawImage(glow, X(p) - sz / 2, Y(p) - sz / 2, sz, sz);
+    cx.globalAlpha = Math.min(1, k);
+    if (F.tile && p.s >= 3) { const r = S * .036; cx.drawImage(glow, X(p) - sz * .4, Y(p) - sz * .4, sz * .8, sz * .8); cx.fillStyle = '#e9b850'; cx.beginPath(); cx.moveTo(X(p), Y(p) - r); cx.lineTo(X(p) + r * .8, Y(p)); cx.lineTo(X(p), Y(p) + r); cx.lineTo(X(p) - r * .8, Y(p)); cx.fill() }
+    else cx.drawImage(glow, X(p) - sz / 2, Y(p) - sz / 2, sz, sz);
   }
   cx.globalAlpha = 1;
 }
@@ -178,7 +217,7 @@ function buzz(p) {
 }
 function tap(px, py) {
   if (inRound(G.cn) === goal() && G.cn > 0) fadeFig = { F: figOf(round(G.cn)), lit: goal(), at: performance.now() };
-  G.cn++; G.ctot++; save();
+  G.cn++; save();
   const n = G.cn, i = inRound(n) - 1, F = figOf(round(n)), p = F.pts[i], now = performance.now();
   if (px != null) { const b = cv.getBoundingClientRect(); fx.push({ kind: 'fly', i, fig: F, x0: (px - b.left) * dpr, y0: (py - b.top) * dpr, x1: X(p), y1: Y(p), at: now, dur: 420 }) }
   const done = i + 1 === goal();
@@ -187,16 +226,30 @@ function tap(px, py) {
   else buzz(9);
   text();
 }
-function undo() { if (G.cn > 0) { G.cn--; G.ctot = Math.max(0, G.ctot - 1); save(); fadeFig = null; bloomAt = 0; text() } }
+function undo() { if (G.cn > 0) { G.cn--; save(); fadeFig = null; bloomAt = 0; text() } }
 function text() {
   const n = G.cn, r = round(n), lit = inRound(n), done = lit === goal() && n > 0;
   $('cnum').textContent = n.toLocaleString();
   $('cfig').textContent = done ? `${figOf(r).name}・圓滿` : '';
   $('cin').textContent = n ? `第 ${r + 1} 圈　${lit} / ${goal()}` : `一圈 ${goal()}`;
-  $('ctot').textContent = G.ctot > n ? `累計 ${G.ctot.toLocaleString()}` : '';
   $('cminus').disabled = !n;
   for (const b of $('cgoal').children) b.setAttribute('aria-pressed', String(+b.dataset.g === goal()));
   $('creset').textContent = armReset ? '確定歸零？' : '歸零'; $('creset').classList.toggle('arm', !!armReset); $('creset').disabled = !n;
+}
+
+// pattern chooser: 輪替 (each round the next figure) or one figure every round; each choice shows its figure
+function thumbs() {
+  const opts = [{ id: '', name: '輪替' }, ...FIGS];
+  $('cpats').innerHTML = opts.map(f => `<button data-p="${f.id}" aria-pressed="${String((G.cpat || '') === f.id)}"><canvas width="96" height="96"></canvas><span>${f.name}</span></button>`).join('');
+  [...$('cpats').querySelectorAll('canvas')].forEach((c, i) => {
+    const g = c.getContext('2d'), list = i ? [FIGS[i - 1]] : FIGS.slice(0, 3);
+    list.forEach((f, j) => {
+      const F = layout(f, 108), k = list.length > 1 ? .5 : 1, ox = list.length > 1 ? [30, 66, 48][j] : 48, oy = list.length > 1 ? [34, 34, 66][j] : 48, s = 44 * k;
+      g.strokeStyle = 'rgba(246,207,107,.75)'; g.lineWidth = 1; g.lineJoin = 'round'; g.beginPath();
+      F.strokes.forEach(st => { if (st.length < 2) return; g.moveTo(ox + st[0][0] * s, oy + st[0][1] * s); st.forEach(p => g.lineTo(ox + p[0] * s, oy + p[1] * s)) }); g.stroke();
+      if (f.tile) { g.fillStyle = 'rgba(246,207,107,.9)'; F.pts.forEach(p => g.fillRect(ox + p.x * s - 1, oy + p.y * s - 1, 2, 2)) }
+    });
+  });
 }
 
 // ---------- screen ----------
@@ -211,17 +264,19 @@ function fit() { // the pane fills the screen between the top bar and the tab ba
   size();
 }
 function show(g, saveG) {
-  G = g; save = saveG; if (!(G.cn >= 0)) G.cn = 0; if (!(G.ctot >= G.cn)) G.ctot = G.cn;
+  G = g; save = saveG; if (!(G.cn >= 0)) G.cn = 0;
   if (!cv) init();
   on = true; fit(); text(); wake(true);
   if (!raf) raf = requestAnimationFrame(frame);
 }
-function hide() { if (!on) return; on = false; cancelAnimationFrame(raf); raf = 0; fx = []; fadeFig = null; armReset = 0; wake(false) }
+function hide() { if (!on) return; $('cpats').hidden = true; on = false; cancelAnimationFrame(raf); raf = 0; fx = []; fadeFig = null; armReset = 0; wake(false) }
 function init() {
   cv = $('ccv'); cx = cv.getContext('2d');
-  $('ctap').addEventListener('pointerdown', e => { if (!on || e.button > 0) return; e.preventDefault(); armReset = 0; tap(e.clientX, e.clientY) });
+  $('ctap').addEventListener('pointerdown', e => { if (!on || e.button > 0) return; e.preventDefault(); armReset = 0; if (!$('cpats').hidden) { $('cpats').hidden = true; $('cpat').setAttribute('aria-expanded', 'false'); return } tap(e.clientX, e.clientY) });
   $('cminus').onclick = undo;
   $('cgoal').onclick = e => { const b = e.target.closest('button'); if (!b) return; G.cgoal = +b.dataset.g; save(); figCache = {}; bloomAt = 0; fadeFig = null; text() };
+  $('cpat').onclick = () => { const o = $('cpats').hidden; $('cpats').hidden = !o; $('cpat').setAttribute('aria-expanded', String(o)); if (o) thumbs() };
+  $('cpats').onclick = e => { const b = e.target.closest('button'); if (!b) return; G.cpat = b.dataset.p; save(); bloomAt = 0; fadeFig = null; $('cpats').hidden = true; $('cpat').setAttribute('aria-expanded', 'false'); text() };
   $('creset').onclick = () => {
     if (!armReset) { armReset = setTimeout(() => { armReset = 0; text() }, 3000); text(); return }
     clearTimeout(armReset); armReset = 0; G.cn = 0; save(); fadeFig = null; bloomAt = 0; text();
