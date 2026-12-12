@@ -56,12 +56,18 @@ Habits that mattered:
 | --- | --- | --- | --- |
 | 金剛薩埵心咒 (twice per breath) | 28 | 28 | 0.13 s |
 | 百字明 | 7 | 7 | 0.10 s |
-| 綠度母心咒 (mumbled, 2–4 per breath) | 67 | 68 | 0.38 s |
+| 綠度母心咒 | 67 (wrong) | 68 (wrong) | 0.38 s |
 | 文殊心咒 | 26 | 26 | 0.09 s |
 | 摩利支天心咒 | 26 | 25, lead-in flagged | 0.11 s |
 | 六字大明咒 (twice per breath) | 46 | 46 | 0.12 s |
 | 藥師心咒 (slow, 5 breaths each) | 6 | 6 | 0.03 s |
 | 藥王／藥上 | 7 | 7 | — |
+
+綠度母 is the warning case: the audited 67 was itself wrong. The mantra is sung once per breath
+(18 rounds of ~8.7 s) and both the old audit and `looptpl.chant` locked onto the pulse of the tune,
+a quarter of a round. A matching count is not proof: read the greedy letters over two or three
+breaths (does the whole mantra appear once or several times?) and run `count_rounds` before
+trusting a period. Fixed by `recipes/lvdumu.py`.
 
 The offset is mostly the distance between where the old cut was put (a breath) and the first syllable.
 
