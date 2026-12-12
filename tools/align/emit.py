@@ -18,10 +18,13 @@ def load16k(path, speed=1.0, t0=None, t1=None):
 
 _model = None
 def cached(path, speed=1.0, cache_dir=None):
-    """emissions for a whole file at one speed, cached next to the audio as <name>.em<speed>.npy"""
-    import os
+    """emissions for a whole file at one speed, cached as <name>.<content hash>.em<speed>.npy.
+    The hash keeps two practices' audio.mp3 apart in one cache folder, and a re-exported file
+    from being read with the old emissions."""
+    import os, hashlib
+    h = hashlib.sha1(open(path, 'rb').read()).hexdigest()[:10]
     base = os.path.join(cache_dir or os.path.dirname(os.path.abspath(path)), os.path.basename(path))
-    f = f'{base}.em{speed:g}.npy'
+    f = f'{base}.{h}.em{speed:g}.npy'
     if not os.path.exists(f): np.save(f, emissions(load16k(path, speed)))
     return np.load(f)
 

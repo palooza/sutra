@@ -12,6 +12,8 @@ Needs `ffmpeg` and `pip install torch transformers pypinyin librosa`. CPU is eno
 | `emit.py` | Letter posteriors every 20 ms from the MMS forced-alignment model (`MahmoudAshraf/mms-300m-1130-forced-aligner`, Hugging Face). It scores romanised letters, so Chinese (pinyin), mantra syllables and Tibetan transliteration all work. `cached()` keeps one `.npy` per tempo. |
 | `falign.py` | Forced alignment of known text on a small graph of text units. `linear()` every line once; `chain()` lines with alternatives, so the audio picks the wording; `loop()` a text repeated any number of times; `free()` lines in any order. `align_multi()` reads the audio at several tempos and takes the agreed time per character; `fill_doubt()` re-places characters the tempos disagree on. |
 | `looptpl.py` | Repetition finder for short mantras. Works on what is said, not on the tune: period from the autocorrelation of the letter posteriors, then a template of one repetition learned from the recording and looped over it. `chant()` returns cuts and per-syllable times. |
+| `spot.py` | Finds known phrases in audio whose other content is unknown (partial text): keyword spotting with a background model, all phrases decoded together so look-alikes compete. Hits are anchors for a full alignment. |
+| `outline.py` | First draft of the words when there is no text (Qwen3-ASR-1.7B). The draft becomes candidate lines for `chain()`. |
 | `realign.py` | Batch pass over one practice: re-times its existing text and counts, rewrites a section only when it really moved and the model is confident, and has the repetition finder check the cuts of the fast mantras. Run it first; write a recipe only for what it flags. |
 | `recipes/` | One script per reprocessed practice. `chaodu_chanhui.py` is the worked example. |
 
@@ -28,12 +30,23 @@ Needs `ffmpeg` and `pip install torch transformers pypinyin librosa`. CPU is eno
 | Very fast recitation (8 syllables a second) | `count_rounds` + `loop` + `align_multi` at tempos 0.6, 0.8, 1 | Slowed-down audio reads better. Give the sound with `say=` when the characters are a transliteration. |
 | Words unsure | `chain` with candidate lines; `emit` greedy output | The better-scoring candidate wins; print the top letters over time to see what is actually said. |
 
+## How much text do we have
+
+| Known | Start with | Then |
+| --- | --- | --- |
+| Full text in order | `falign.linear` / `chain`, tempos as in the table above | `realign.py` for a practice that already has captions. |
+| Full text, order or count unsure (litany, rounds) | `chain` with alternatives, `loop` + `count_rounds` | Doubtful characters go on the by-ear list. |
+| Some phrases only (a 聖號 or refrain between unknown verses or talk) | `spot.spot_multi` at tempos 1 and 1.5, `bonus=1.5`, `min_fit=-0.12` | Cut the audio at the hits and align each piece; draft the gaps with `outline.py`. |
+| One repetition of a mantra | `looptpl.chant` | Not `spot`: pinyin is too far from the sound and mumbled rounds drop out (金剛薩埵心咒: 14 of 28 found even with `say=`). |
+| No text | `outline.py` on the ranges to be captioned | Turn the draft into `chain` candidates; the audio picks the wording. |
+
 Habits that mattered:
 
 - Give the teacher's actual sound when pinyin is far from it (`read={'惡': 'ga'}`, `say='la ma la kyab su chi o'`). A wrong spelling shows up as low confidence, not as a wrong time, until it is very wrong.
 - `loop()` and `free()` need `blank_pen` (see `count_rounds`): without it, saying less is always the cheaper path and repetitions go missing.
 - The share of non-blank frames is not a usable "is this chanting" test; similarity to the learned template is.
-- Whisper is still the quickest way to get an outline of an unknown recording. Its word times on singing are loose (often a second early).
+- For an outline of an unknown recording use `outline.py` (Qwen3-ASR-1.7B), not Whisper: on the sung 懺悔偈 Whisper large-v3 fell into a repeating loop, Qwen3-ASR-1.7B got 82% of the characters right.
+- A verse sung several times to one tune is a free check: the spacing of its characters, as a share of the line, should repeat from round to round. A line that does not repeat is worth a listen.
 
 ## Check against hand-audited cuts (2026-12-12)
 
@@ -51,3 +64,32 @@ Habits that mattered:
 | 藥王／藥上 | 7 | 7 | — |
 
 The offset is mostly the distance between where the old cut was put (a breath) and the first syllable.
+
+## Partial text: `spot` on 超度懺悔 (2026-12-12)
+
+12 phrases (verse lines, 聖號, 懺悔 lines, the spoken invitation), 38 occurrences, tempos 1 and 1.5:
+
+| bonus | found | false |
+| --- | --- | --- |
+| 1.0 | 26 | 1 |
+| 1.5 | 35 | 1 |
+| 2.0 | 35 | 1 |
+| 3.0 | 34 | 4 |
+
+Of the three not found, one is inside a longer phrase that was found (本師釋迦牟尼佛 in the invitation),
+one is the first 弟子求懺悔, already on the by-ear list, and one is the second 大願地藏王菩薩. The one
+false hit is a verse start placed 1.9 s from the caption. Without decoding all phrases together,
+look-alikes (一切罪障 / 一切罪根, 求懺悔 endings) gave 8 false hits.
+
+## Tried and not adopted (2026-12-12)
+
+| Method | Result here |
+| --- | --- |
+| Qwen3-ForcedAligner-0.6B (2026, speech-trained, 80 ms steps) | Whole sections: lost on singing (median 30 s off). Per line: agrees with this toolkit on speech (median 0.04 s) but on held notes puts two neighbouring characters at the same time (由無, 語意, in every round). Adds nothing. |
+| Whisper large-v3 | Outline only; loops on sung verse. Replaced by Qwen3-ASR-1.7B. |
+| wav2vec2 Chinese character CTC | Useless on singing. |
+| MFA (Montreal Forced Aligner) | Not tried: trained on read speech, phone dictionaries only for Mandarin; published boundary error on Chinese singing is twice SOFA's. |
+| SOFA / HubertFA / SingAlign (Mandarin singing aligners) | Not tried: Mandarin pinyin dictionaries only (no mantras), non-commercial weights. Worth a test only if sung Chinese verses keep piling up doubts. |
+
+A 2026 lyrics-alignment benchmark on sung audio (LREC 2026) found the MMS aligner, the model this
+toolkit uses, best at placing words within 0.3 s among seven systems, including singing-specific ones.
