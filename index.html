@@ -52,7 +52,6 @@ h1{font:700 clamp(28px,6vw,42px)/1.1 var(--serif);margin:0 0 4px;letter-spacing:
 .cap span[data-i].done{--p:100%}
 .cap i{display:inline-block;width:.45em}
 .cap .pu{color:#2a223366;font-weight:500}
-.cap.off span[data-i]{background:none;color:var(--cink)}
 .art{margin:0;padding:0;border:0;border-radius:8px;min-height:0;width:100%;display:grid;place-items:center;align-content:center;background:transparent;cursor:zoom-in}
 .art img{display:block;max-width:100%;max-height:min(62vh,560px);object-fit:contain}
 .artname{display:block;margin-top:10px;color:#7a4a3a;font:400 14px/1.4 var(--kai);letter-spacing:.35em;text-indent:.35em}
@@ -223,7 +222,11 @@ li.ei{border-bottom:1px solid var(--line);padding:4px 0}
 .tgl{position:relative;min-height:44px;font-size:15px;padding:0 16px;margin-left:auto}
 .tgl[aria-pressed=true]{background:#e7a92f2e;border-color:var(--gold2);color:var(--gold2)}
 .tgl[aria-pressed=false]{color:var(--dim);border-color:var(--line)}
-#prate~.tgl{margin-left:8px}
+.pspd{display:flex;align-items:center;border:1px solid var(--line);border-radius:999px}
+.pspd button{min-height:44px;border:0;padding:0 14px;font-size:15px;color:var(--dim)}
+.pspd #prate{padding:0 4px;min-width:72px}
+.pspd #slower,.pspd #faster{font-size:22px;line-height:1}
+.pspd.on{border-color:var(--gold2)}.pspd.on #prate{color:var(--gold2)}
 #hd:not([hidden])+.tgl{margin-left:8px}
 /* reader */
 .rbar{display:flex;gap:12px;flex-wrap:wrap;align-items:center;margin:4px 0 8px}
@@ -420,7 +423,7 @@ li.read .row{grid-template-columns:28px minmax(0,1fr) auto}
       </div>
     </div>
     <div class="readcue note" id="readcue" hidden><p><span id="rcintro">📖 播放到閱讀的部分：</span><b id="rcname"></b></p><p id="rctext" hidden></p><div class="play"><button class="main" id="rcopen">開啟閱讀 ›</button><button id="rcskip">略過，繼續播放</button></div></div>
-    <div class="seg capm"><span class="seg" id="viewmode"><button data-v="cap" aria-pressed="true">字幕</button><button data-v="img" aria-pressed="false">佛像</button></span><span class="seg" id="capmode"><button data-v="on" aria-pressed="true">逐字上色</button><button data-v="off" aria-pressed="false">只顯示文字</button></span><button id="prate" class="tgl" aria-pressed="false" data-tip="播放速度">常速</button><button id="hd" class="tgl" aria-pressed="false" hidden data-tip="標準音質">HD</button><button id="awake" class="tgl" aria-pressed="true" data-tip="播放時螢幕不會自動關閉">☀ 螢幕常亮</button></div>
+    <div class="seg capm"><span class="seg" id="viewmode"><button data-v="cap" aria-pressed="true">字幕</button><button data-v="img" aria-pressed="false">佛像</button></span><span class="pspd" id="pspd"><button id="slower" aria-label="減速">‹</button><button id="prate">常速</button><button id="faster" aria-label="加速">›</button></span><button id="hd" class="tgl" aria-pressed="false" hidden data-tip="標準音質">高音質</button><button id="awake" class="tgl" aria-pressed="true" data-tip="播放時螢幕不會自動關閉">☀ 螢幕常亮</button></div>
     <h2>順序 <small>點任一段即從該段開始播放</small></h2>
     <ol id="outline"></ol>
     <details class="notes" id="pnotes" hidden></details>
