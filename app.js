@@ -647,7 +647,7 @@ function posState() {
 }
 function frame() {
   cancelAnimationFrame(raf);
-  if (state === 'idle' || state === 'sit') return;
+  if (state === 'idle' || state === 'sit' || RDON) return;
   if (state === 'play' && checkMarks()) return;
   if (state === 'play' && now() >= tEnd - 0.02) { finish(); return }
   const cur = cursor(); meta(cur);
@@ -685,13 +685,33 @@ function checkMarks() {
   if (!m) return false;
   m.done = true; if (m.sit) startSit(m.si); else { go(); showCue(m) } return true;
 }
-function showCue(m) {
-  cue = m; const s = M.sections[m.si];
-  $('readcue').hidden = false; setFull(false); $('rcname').textContent = s.label;
-  // a short instruction (only notes) is shown right here; longer text opens in the reader
-  $('rctext').hidden = !s.notes; $('rctext').textContent = s.notes ? s.text : ''; $('rcopen').hidden = !!s.notes; $('rcintro').hidden = !!s.notes;
-  $('rcskip').textContent = s.notes ? '▶ 繼續播放' : '略過，繼續播放'; $('rcskip').className = s.notes ? 'main' : '';
-  $('readcue').scrollIntoView({ block: 'center', behavior: 'smooth' });
+// A reading step (or a short instruction) opens right inside the caption card, so full screen stays on:
+// its text scrolls there, a mantra with × N gets a tap counter, and ▶ 繼續播放 (or the main ▶) goes on.
+// 引導閱讀 › still opens the full reader for guided reading.
+let RDON = false;
+async function readSecs(pid) {
+  const [base, rng] = pid.split('~'), m = await (await fetch(`data/${base}/manifest.json`)).json();
+  let secs = m.sections; if (rng) { const [a, b] = rng.split('-').map(Number); secs = secs.slice(a, b + 1) }
+  return secs.filter(x => !x.file && x.text);
+}
+async function showCue(m) {
+  cue = m; RDON = true; const s = M.sections[m.si], card = $('cap').closest('.card');
+  cancelAnimationFrame(raf); $('readcue').hidden = true;
+  card.classList.add('rdg'); $('win').hidden = false; $('art').hidden = true; card.classList.remove('split');
+  $('sec').textContent = '📖 ' + s.label; $('rec').textContent = ''; $('bar').style.width = '0';
+  const cap = $('cap'); cap.classList.remove('still'); cap.style.transform = 'none'; cap.innerHTML = ''; lastKey = '';
+  let secs = s.notes ? [{ label: '', text: s.text }] : null;
+  if (!secs) try { secs = await readSecs(s.pid) } catch (e) { secs = [{ label: '', text: s.text || '' }] }
+  if (cue !== m || !RDON) return;
+  const one = secs.length === 1 && (!secs[0].label || secs[0].label === s.label);
+  cap.innerHTML = secs.map((x, k) => `<div class="rds">${one && !(x.count > 1) ? '' : `<h4>${esc(x.label || s.label)}${x.count > 1 ? ` <small>× ${x.count}</small>` : ''}</h4>`}${x.text.split('\n').filter(l => l.trim()).map(l => `<p>${esc(l)}</p>`).join('')}${x.count > 1 ? `<button class="tally" data-rt="${k}" data-n="${x.count}">計數 <span>0</span> / ${x.count}</button>` : ''}</div>`).join('')
+    + `<div class="rdend"><button class="main" id="rdgo">▶ 繼續播放</button>${s.notes ? '' : '<button class="link" id="rdopen">引導閱讀 ›</button>'}</div>`;
+  $('win').scrollTop = 0;
+}
+function exitRead() {
+  if (!RDON) return; RDON = false;
+  const card = $('cap').closest('.card'); card.classList.remove('rdg'); $('win').scrollTop = 0; $('cap').innerHTML = ''; lastKey = '';
+  setArt(artPid || PID);
 }
 function openRead(si) {
   const s = M.sections[si];
@@ -705,6 +725,7 @@ function stopAll() {
   clearSit(); wake(false);
 }
 function idleView() {
+  exitRead();
   const s = M.sections[M.order[0]] || { label: '尚無內容', text: '' };
   $('sec').textContent = s.group ? `${s.group}・${s.label}` : s.label; $('rec').textContent = ''; $('cnt').textContent = '—'; $('of').textContent = '準備'; $('bar').style.width = '0';
   lastKey = ''; setArt(s.kind === 'sit' ? SITART : s.pid || PID); $('cap').innerHTML = capHTML(s.text); $('cap').style.transform = 'translateY(0)'; beads(0, Math.max(1, M.order.length));
@@ -818,7 +839,7 @@ function finish(user) {
 function curSection() { return state === 'idle' || !tl.length ? -1 : (cursor() || tl[0]) }
 async function playFrom(si, offset) {
   if (!hasAudio()) return;
-  $('readcue').hidden = true;
+  $('readcue').hidden = true; exitRead();
   // unlock the audio element inside the tap (iOS), before anything async
   if (!unlocked) { if (!AUD.src) AUD.src = SILENT; AUD.play().then(() => { unlocked = true }).catch(() => {}) }
   if (!sunlocked && !S) { SAUD.src = SILENT; SAUD.play().then(() => { sunlocked = true }).catch(() => {}) }
@@ -865,7 +886,7 @@ async function go() {
     if (mode === 'media') { switching = true; AUD.pause(); switching = false } else await ctx.suspend();
     wake(false);
   } else {
-    state = 'play'; $('readcue').hidden = true;
+    state = 'play'; $('readcue').hidden = true; exitRead();
     if (mode === 'media') { if (media && media.key !== planKey()) return replan(); AUD.play().catch(() => { state = 'pause'; setBtns() }) } else await ctx.resume();
     wake(true); frame();
   }
@@ -978,7 +999,7 @@ async function showNotes(el, pids) {
   el.hidden = false;
 }
 async function player(id) {
-  stopAll(); state = 'idle'; resumeSi = -1; cue = null; $('readcue').hidden = true;
+  stopAll(); state = 'idle'; resumeSi = -1; cue = null; $('readcue').hidden = true; RDON = false; $('cap').closest('.card').classList.remove('rdg');
   for (const sec of ['home', 'editor', 'reader', 'about', 'settings']) $(sec).hidden = true; rstop();
   $('player').hidden = false; $('back').hidden = false; document.querySelector('main').classList.remove('tabsOn'); window.scrollTo(0, 0);
   bufs = {}; $('go').disabled = true; $('go').textContent = '載入中…'; $('stop').disabled = true; $('prev').disabled = true; $('next').disabled = true;
@@ -1290,7 +1311,7 @@ WIDE.addEventListener('change', () => { if (!$('player').hidden) setArt(artPid |
 $('fsb').onclick = () => setFull(!document.body.classList.contains('full'));
 // tap the captions to pause / resume while playing (⛶ sits outside them, in the label row)
 $('win').onclick = () => {
-  if (state !== 'play' && state !== 'pause') return;
+  if (RDON || (state !== 'play' && state !== 'pause')) return;
   const t = $('tapi'); t.textContent = state === 'play' ? '❚❚' : '▶'; t.classList.add('on'); requestAnimationFrame(() => requestAnimationFrame(() => t.classList.remove('on')));
   go();
 };
@@ -1325,6 +1346,13 @@ const useHd = id => !self.BUNDLED && G.hd.includes(id);
 function setHd(id, on) { G.hd = G.hd.filter(x => x !== id); if (on) G.hd.push(id); saveG() }
 $('hd').onclick = () => { if (!M) return; setHd(PID, !M.hd); player(PID).then(() => tipFlash($('hd'))) };
 $('rcopen').onclick = () => { if (cue) openRead(cue.si) };
+$('cap').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b || !RDON) return;
+  e.stopPropagation(); // not a tap-to-pause
+  if (b.id === 'rdgo') { const c = cue; exitRead(); if (c) resumeAfter(c.si) }
+  else if (b.id === 'rdopen') { if (cue) { setFull(false); openRead(cue.si) } }
+  else if (b.dataset.rt) { const sp = b.querySelector('span'), n = +sp.textContent + 1; sp.textContent = n; b.classList.toggle('full', n >= +b.dataset.n) }
+});
 $('rcskip').onclick = () => { $('readcue').hidden = true; if (cue) resumeAfter(cue.si) };
 function resumeAfter(si) { if (fwd(si + 1) < 0) finish(); else playFrom(si + 1) }
 $('pstar').onclick = () => { toggleFav(PID); ui(); tipFlash($('pstar')) };
