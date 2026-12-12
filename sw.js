@@ -1,7 +1,7 @@
 // Offline cache: app shell + every practice's data. The version lives in version.js: bump it when files change.
 importScripts('version.js');
 const VERSION = 'v' + self.APP_VERSION;
-const SHELL = ['./', 'index.html', 'version.js', 'app.js', 'manifest.webmanifest', 'practices.json', 'rituals.json', 'notes.json', 'img/thangka.json', 't2s.js', 'lib/tibetan-date.js', 'lib/tib-days.js',
+const SHELL = ['./', 'index.html', 'version.js', 'app.js', 'counter.js', 'manifest.webmanifest', 'practices.json', 'rituals.json', 'notes.json', 'img/thangka.json', 't2s.js', 'lib/tibetan-date.js', 'lib/tib-days.js',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png'];
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
