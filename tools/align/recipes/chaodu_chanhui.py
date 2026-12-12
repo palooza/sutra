@@ -57,7 +57,9 @@ r4 = fill_doubt(align_multi(fast, G, e, s, en, 617.6, 631.9, ref=0.8, blank_pen=
 weak4 = sum(1 for r in r4 for d in r[4] if d); n4 = sum(len(r[4]) for r in r4)
 uo = [U('嗡啊吽', say='om a hum')]; e, s, en = linear(1)
 r5 = align_multi(fast, uo, e, s, en, 631.6, 634.2, ref=1.0)
-t4 = ''.join(G[r[0]].text for r in r4).strip() + '。嗡啊吽'
+# 608-618 s: recited without caption (Hoshun, 2026-12-12); dots keep the caption moving
+PRE = [[-1, 608.3, [608.3, 610.6, 613.0, 615.5], [1, 1, 1, 1], [0, 0, 0, 0]]]
+t4 = '⋯⋯ ⋯⋯ ' + ''.join(G[r[0]].text for r in r4).strip() + '。嗡啊吽'
 
 def sec(id, label, text, start, end, res):
     T = flat_times(res); assert len(T) == caption_count(text), (id, len(T), caption_count(text))
@@ -70,7 +72,7 @@ m['sections'] = [
     sec('chj', '懺悔偈（唱誦）× 3', t1, 0.0, b1, r1),
     sec('sj', '禮佛懺悔・釋迦牟尼佛', t2, b1, b2, r2),
     sec('dz', '禮佛懺悔・地藏王菩薩', t3, b2, b3, r3),
-    sec('gy', f'皈依咒 × {rounds}', t4, b3, m['dur'], r4 + r5)]
+    sec('gy', f'皈依咒 × {rounds}', t4, b3, m['dur'], PRE + r4 + r5)]
 json.dump(m, open(os.path.join(D, 'manifest.json'), 'w'), ensure_ascii=False)
 for s_ in m['sections']: print(s_['label'], s_['start'], s_['end'], '\n ', s_['text'])
 print('check by ear:', [(round(t, 1), c) for t, c in report])

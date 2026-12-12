@@ -20,7 +20,7 @@ Needs `ffmpeg` and `pip install torch transformers pypinyin librosa`. CPU is eno
 | --- | --- | --- |
 | Spoken prayer, 祈請, 開示 | `falign.linear` / `chain` at tempo 1.0 | Add alternatives where the wording is unsure. |
 | Slow sung verse or litany (1–3 s a syllable) | `chain` + `align_multi` at tempos 0.8, 1, 1.5, 2 | The model was trained on speech: sped-up singing reads better. Characters marked in doubt are the ones to check by ear. |
-| Very long notes (長調, about 20 s a syllable) | `falign.loop` or `linear` with the text | The loop also shows where a cycle really starts. |
+| Very long notes (長調, about 20 s a syllable, a breath after each) | `falign.long_notes`, one syllable per note | Check the order with the letters heard at each note start; `falign.loop` on the text shows where a cycle really starts. |
 | Fast short mantra, continuous, twice per breath, alternating tune | `looptpl.chant` | Tune and breath do not matter. Check `lead_in` and the last cut. |
 | Long mantra (百字明, 藥師咒) | `looptpl.chant`, or `falign.loop` | Both agree with the hand-audited cuts. |
 | Paired text (藥王／藥上) | `looptpl.chant(first_at=…)` | The two halves sound alike; say where round 1 starts. |

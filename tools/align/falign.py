@@ -248,3 +248,26 @@ def flat_times(res):
 def doubts(res, units):
     """[(time, char)] of the characters that stayed in doubt, for the by-ear checklist."""
     return [(r[2][i], units[r[0]].text[units[r[0]].tok[i][0]] + ('?' if r[4][i] == 2 else '')) for r in res for i in range(len(r[2])) if r[4][i]]
+
+
+# ---------- very long notes (長調) ----------
+def long_notes(wav, t0, t1, sr=16000, min_gap=0.35, drop=18.0):
+    """Notes held for many seconds with a breath between them: split at the quiet gaps.
+    -> [(note start, note end)]. One caption syllable per note; check the letters with emit."""
+    import librosa
+    y = wav[int(t0 * sr):int(t1 * sr)]
+    db = 20 * np.log10(librosa.feature.rms(y=y, frame_length=1024, hop_length=320)[0] + 1e-6)
+    sm = np.convolve(db, np.ones(10) / 10, 'same'); quiet = sm < np.percentile(sm, 60) - drop
+    out = []; i = 0; n = len(sm); start = None
+    while i < n:
+        j = i
+        while j < n and quiet[j] == quiet[i]: j += 1
+        if quiet[i] and (j - i) / FPS < min_gap: quiet[i:j] = False     # a dip, not a breath
+        i = j
+    i = 0
+    while i < n:
+        j = i
+        while j < n and quiet[j] == quiet[i]: j += 1
+        if not quiet[i] and (j - i) / FPS > 1.0: out.append((round(t0 + i / FPS, 2), round(t0 + j / FPS, 2)))
+        i = j
+    return out
