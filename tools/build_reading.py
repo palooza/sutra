@@ -35,6 +35,9 @@ if __name__ == '__main__':
         os.makedirs(os.path.join(root, 'data', pid), exist_ok=True)
         json.dump({'id': pid, 'title': title, 'subtitle': sub, 'kind': 'text', 'sections': secs},
                   open(os.path.join(root, 'data', pid, 'manifest.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
-        plist = [p for p in plist if p['id'] != pid] + [{'id': pid, 'title': title, 'subtitle': sub, 'kind': 'text', 'files': ['manifest.json'], 'img': IMG[pid]}]
+        entry = {'id': pid, 'title': title, 'subtitle': sub, 'kind': 'text', 'files': ['manifest.json'], 'img': IMG[pid]}
+        at = next((i for i, p in enumerate(plist) if p['id'] == pid), None)
+        if at is None: plist.append(entry)
+        else: plist[at] = {**plist[at], **entry}  # keep its place and other fields (tab, cat)
         print(pid, len(secs), 'sections')
     open(os.path.join(root, 'practices.json'), 'w', encoding='utf-8').write('[\n' + ',\n'.join('  ' + json.dumps(p, ensure_ascii=False) for p in plist) + '\n]\n')

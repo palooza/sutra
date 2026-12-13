@@ -11,7 +11,7 @@ CI (.github/workflows/assets.yml) fails when assets.json is out of date.
 import hashlib, json, pathlib, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-GLOBS = ['data/*/*.mp3', 'img/thangka/*.jpg', 'sounds/*.mp3', 'icons/*.png']
+GLOBS = ['data/*/*.mp3', 'img/thangka/*.jpg', 'img/syl/*.png', 'sounds/*.mp3', 'icons/*.png']
 
 
 def build():

@@ -66,7 +66,7 @@ A chant section with `"free": true` is 盡力念誦: recited too fast to follow 
 
 Chant playback rule: the last recorded repetition usually ends with a long closing song, so it is always played as the final repetition. For a count of N, the player loops repetitions 1 … K-1 in order for N-1 times, then plays repetition K. Latin syllables such as `ra` are a single caption token.
 
-Text-only practice (`kind: "text"`): sections are `{id, kind: prayer|chant|note, label, text, count}` with no timings. Generate them with `tools/build_reading.py` from `texts/rituals/*.txt` blocks headed `# prayer: label × N`, `# chant: label × N`, `# note: label`. A chant without `× N` defaults to 3.
+Text-only practice (`kind: "text"`): sections are `{id, kind: prayer|chant|note, label, text, count}` with no timings. A seed syllable that the source shows as a Tibetan glyph is written `{om}` in the text and shown as the source's own glyph image `img/syl/om.png` (a mask in the text colour). Generate them with `tools/build_reading.py` from `texts/rituals/*.txt` blocks headed `# prayer: label × N`, `# chant: label × N`, `# note: label`. A chant without `× N` defaults to 3.
 
 Partly recorded practice: an audio manifest may also hold text-only sections (`{id, kind, label, text, count}` with no `file`). The player turns each run of them into one reading step: a run of notes only (提示, 觀想) is shown in the player with a 繼續播放 button; any other run opens in the reader as `#<id>~<first>-<last>` (section indexes) and returns to the player when done. Fill them in from the full ritual text with `python3 tools/merge_text.py <id> texts/rituals/<file>.txt`: blocks whose label matches a recorded section keep the recording, the rest are inserted in order as text-only sections.
 

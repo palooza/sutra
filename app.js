@@ -399,7 +399,11 @@ function verseLine(l) {
 const isVerse = (kind, l) => kind === 'chant' || (kind !== 'note' && verseLine(l));
 // phrases of a line: each ends with its punctuation or the space after it, so a wrap falls only between phrases
 const phrases = l => l.match(/[，。、！？；：」）]+\s*|\s+|[^，。、！？；：」）\s]+[，。、！？；：」）]*\s*/gu) || [];
-const vhtml = (l, cell) => phrases(l).map(p => `<em class="vp">${(p.match(/[A-Za-z]+|[\s\S]/gu) || []).map(cell).join('')}</em>`).join('');
+// caption tokens: a seed-syllable glyph written {om} in the text (img/syl/om.png), a Latin syllable, or one character
+const toks = l => l.match(/\{[a-z]+\}|[A-Za-z]+|[\s\S]/gu) || [];
+const syl = w => /^\{[a-z]+\}$/.test(w) ? `<u class="syl" style="--g:url(img/syl/${w.slice(1, -1)}.png)" role="img" aria-label="${w.slice(1, -1)}"></u>` : '';
+const tokHtml = (l, cell) => toks(l).map(w => syl(w) || cell(w)).join('');
+const vhtml = (l, cell) => phrases(l).map(p => `<em class="vp">${tokHtml(p, cell)}</em>`).join('');
 // split words into the fewest lines of about max characters each, as even as possible (a Latin syllable counts as one)
 function wgroups(w, max) {
   const n = w.map(x => (x.match(/[A-Za-z]+|\S/gu) || []).length), tot = n.reduce((a, b) => a + b, 0), k = Math.min(w.length, Math.ceil(tot / max));
@@ -430,7 +434,7 @@ function lines(text, kind) {
 function capHTML(text, kind) {
   let i = 0;
   const cell = ch => ch === ' ' ? '<i></i>' : PUN.includes(ch) ? `<b class="pu">${ch}</b>` : `<span data-i="${i++}">${esc(ch)}</span>`;
-  return lines(text, kind).map(({ t, v }, li) => `<span class="ln${v ? ' v' : ''}" data-l="${li}">` + (v ? vhtml(t, cell) : (t.match(/[A-Za-z]+|[\s\S]/gu) || []).map(cell).join('')) + '</span>').join('');
+  return lines(text, kind).map(({ t, v }, li) => `<span class="ln${v ? ' v' : ''}" data-l="${li}">` + (v ? vhtml(t, cell) : tokHtml(t, cell)) + '</span>').join('');
 }
 // Shrink each verse line (.v) to fit the width, down to 15px; a line still too long then wraps between phrases,
 // each phrase shrunk to fit if it must. A phrase too long even at 15px wraps freely (.wrap).
@@ -756,7 +760,7 @@ async function showCue(m) {
   if (!secs) try { secs = await readSecs(s.pid) } catch (e) { secs = [{ label: '', text: s.text || '' }] }
   if (cue !== m || !RDON) return;
   const one = secs.length === 1 && (!secs[0].label || secs[0].label === s.label);
-  cap.innerHTML = secs.map((x, k) => `<div class="rds">${one && !(x.count > 1) ? '' : `<h4>${esc(x.label || s.label)}${x.count > 1 ? ` <small>× ${x.count}</small>` : ''}</h4>`}${x.text.split('\n').filter(l => l.trim()).map(l => isVerse(x.kind, l) ? `<p class="v">${vhtml(l, esc)}</p>` : `<p>${esc(l)}</p>`).join('')}${x.count > 1 ? `<button class="tally" data-rt="${k}" data-n="${x.count}">計數 <span>0</span> / ${x.count}</button>` : ''}</div>`).join('')
+  cap.innerHTML = secs.map((x, k) => `<div class="rds">${one && !(x.count > 1) ? '' : `<h4>${esc(x.label || s.label)}${x.count > 1 ? ` <small>× ${x.count}</small>` : ''}</h4>`}${x.text.split('\n').filter(l => l.trim()).map(l => isVerse(x.kind, l) ? `<p class="v">${vhtml(l, esc)}</p>` : `<p>${tokHtml(l, esc)}</p>`).join('')}${x.count > 1 ? `<button class="tally" data-rt="${k}" data-n="${x.count}">計數 <span>0</span> / ${x.count}</button>` : ''}</div>`).join('')
     + `<div class="rdend"><button class="main" id="rdgo">▶ 繼續播放</button>${s.notes ? '' : '<button class="link" id="rdopen">引導閱讀 ›</button>'}</div>`;
   $('win').scrollTop = 0;
 }
@@ -1179,7 +1183,7 @@ const R = { id: '', M: null, si: 0, li: 0, ci: 0, rep: 1, on: false, timer: 0, t
 const rsecs = () => R.M ? R.M.sections : [];
 function rspan(text, kind) {
   const cell = ch => ch === ' ' ? '<i></i>' : PUN.includes(ch) || /[「」（）！？]/.test(ch) ? `<b>${esc(ch)}</b>` : `<span>${esc(ch)}</span>`;
-  return text.split('\n').map((l, li) => isVerse(kind, l) ? `<p class="rl v" data-l="${li}">${vhtml(l, cell)}</p>` : `<p class="rl" data-l="${li}">` + (l.match(/[A-Za-z]+|[\s\S]/gu) || []).map(cell).join('') + '</p>').join('');
+  return text.split('\n').map((l, li) => isVerse(kind, l) ? `<p class="rl v" data-l="${li}">${vhtml(l, cell)}</p>` : `<p class="rl" data-l="${li}">` + tokHtml(l, cell) + '</p>').join('');
 }
 function rrender() {
   $('rdoc').className = G.rmode;
