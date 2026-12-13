@@ -1,0 +1,8 @@
+name: assets.json up to date
+on: [push, pull_request]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 tools/build_assets.py --check
