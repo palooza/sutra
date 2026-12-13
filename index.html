@@ -355,6 +355,7 @@ li.read .no{text-align:center}
 [hidden]{display:none!important}
 #about p,#settings p{line-height:1.8}#about .guide{padding-left:1.2em;line-height:1.8}#about .guide li{display:list-item;margin-bottom:6px;border:0;padding:0;background:none}#about .guide li b{display:inline;margin:0;padding:0;font-size:inherit;color:var(--gold2)}#about h2,#settings h2{margin-top:26px}
 .chk{display:inline-flex;align-items:center;gap:6px;margin-right:6px;cursor:pointer}.chk input{width:18px;height:18px;accent-color:var(--gold)}
+.beta{font-size:11px;font-weight:600;padding:1px 6px;border:1px solid var(--dim);border-radius:8px;color:var(--dim);vertical-align:middle;margin-left:4px}
 .bak{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin:18px 0 4px}.bak button{min-height:36px;padding:0 12px;font-size:14px;color:var(--dim)}
 .notes{margin:22px 0 18px;border:1px solid var(--line);border-radius:14px;background:#ffffff08}
 .notes>summary{cursor:pointer;list-style:none;padding:14px 16px;font:700 18px/1.4 var(--serif);display:flex;align-items:baseline;gap:8px;flex-wrap:wrap}
@@ -452,7 +453,7 @@ li.read .no{text-align:center}
     <p class="sub">版本 <b id="appver"></b></p>
     <h2>關於</h2>
     <p>蘭老師的咒語與儀軌練習：聽錄音跟著念，字幕逐字上色；只有文字的儀軌可以引導閱讀並計數。可以分享給別人（傳網址，用瀏覽器打開後「加入主畫面」）。</p>
-    <p>你的常用、自己排的儀軌和遍數設定只存在這支手機上，不會上傳到任何伺服器。</p>
+    <p>你的遍數和各項設定只存在這支手機上。常用和我的儀軌也一樣，除非你在 ⚙ 設定登入雲端同步。</p>
     <h2>使用說明</h2>
     <ul class="guide">
       <li><b>常用</b>：在「練習」點 ☆ 加入；按住 ≡ 拖動調整順序。</li>
@@ -464,7 +465,7 @@ li.read .no{text-align:center}
       <li><b>播放</b>：鎖定螢幕後仍會繼續播放，可在鎖定畫面暫停或切換段落。電腦上可用鍵盤：空白鍵暫停／繼續，← → 上一段／下一段。</li>
       <li id="syncguide"><b>共修</b>：點右上角 <b>共修</b> 圖示 →「帶領共修」，可以自選 4 位數房間號（空白就自動產生；已有人使用時會改用另一個）。大家輸入房間號，或打開分享的連結加入。加入的手機會跟著帶領者同步播放：同一個練習或儀軌、同樣的遍數、略過和速度，暫停、跳段、打坐和閱讀也一起。帶領者結束共修時，大家會自動離開並暫停；帶領者斷線超過 3 分鐘，共修也會結束。加入時需要網路；只傳送播放狀態，不含個人資料，共修結束（或 3 小時後）就刪除。</li>
       <li><b>離線與更新</b>：右上角雲朵表示是否已全部下載；有新版本時會出現 ↻，點一下更新。更新不會清除你的設定。在 ⚙ 設定關掉「自動檢查更新」就會停在目前的版本，需要時再按「立即檢查」。</li>
-      <li><b>備份與還原</b>（⚙ 設定）：「備份設定」會把常用、我的儀軌、遍數和偏好存成一個小檔案（手機上會打開分享選單，可以存到「檔案」或傳給自己）。「還原備份」讀回這個檔案，並<b>合併</b>到目前的設定：不會刪掉手機上已有的內容。換手機、或從 Safari 搬到主畫面 App 時可以用。檔案只在你手上，不經過任何伺服器。</li>
+      <li id="cloudguide"><b>雲端同步（Beta）</b>（⚙ 設定）：用 Google 帳號登入後，常用和我的儀軌會同步到你登入的每一台裝置；兩邊都改過時，以較新的修改為準。密碼只在 Google 的畫面輸入；伺服器只存你的 Email 和這兩份清單。「登出」只停止這台裝置的同步，內容保留；「刪除雲端資料」會刪掉伺服器上的全部資料，所有裝置都會登出。</li>
       <li><b>iPhone</b>：請一律從主畫面的圖示打開。Safari 分頁和主畫面 App 的設定是分開存放的；刪掉主畫面圖示再加回來，設定也會重新開始。</li>
     </ul>
   </section>
@@ -481,8 +482,12 @@ li.read .no{text-align:center}
     <h2>更新</h2>
     <p class="bak"><label class="chk"><input type="checkbox" id="autoupd"> 自動檢查更新</label><button id="updnow">立即檢查</button><span class="tiny" id="updmsg"></span></p>
     </div>
-    <h2>備份與還原</h2>
-    <p class="bak"><button id="bakout">備份設定</button><button id="bakin">還原備份</button><input type="file" id="bakfile" accept="application/json,.json" hidden><span class="tiny" id="bakmsg"></span></p>
+    <div id="clsec" hidden>
+    <h2>雲端同步 <span class="beta">Beta</span></h2>
+    <p class="bak" id="clout"><button id="clin">用 Google 登入</button></p>
+    <p class="bak" id="clon" hidden><span class="tiny" id="clwho"></span><button id="clexit">登出</button><button id="cldel">刪除雲端資料</button></p>
+    <p class="tiny" id="clmsg"></p>
+    </div>
   </section>
 
   <section id="reader" hidden>

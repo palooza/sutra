@@ -1,7 +1,9 @@
-// 共修 sync server. One Durable Object per room: the leader's device sends the player state, the server keeps the
+// 共修 sync server (and 雲端同步 in prefs.js). One Durable Object per room: the leader's device sends the player state, the server keeps the
 // latest one and passes it to every follower. Nothing personal is stored: a room holds a hashed leader token, two
 // timestamps and the last player state, and is deleted when it ends, after 10 idle minutes, or after 3 hours.
 import { DurableObject } from 'cloudflare:workers';
+import { handlePrefs } from './prefs.js';
+export { Account } from './prefs.js';
 
 const CODE = /^\d{4}$/; // 4-digit room code: easy to read aloud and type
 const MAX_PEERS = 30, IDLE_MS = 3 * 60e3, MAX_MS = 3 * 3600e3, MAX_MSG = 8192, MSG_WIN = 10e3, MSG_MAX = 40;
@@ -19,7 +21,7 @@ export default {
     const json = (o, status = 200) => new Response(JSON.stringify(o), { status, headers: { 'Content-Type': 'application/json', 'Cache-Control': 'no-store', ...cors } });
     if (url.pathname === '/') return new Response('ok');
     if (!okOrigin) return new Response('forbidden', { status: 403 });
-    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Max-Age': '86400' } });
+    if (req.method === 'OPTIONS') return new Response(null, { status: 204, headers: { ...cors, 'Access-Control-Allow-Methods': 'POST', 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Max-Age': '86400' } });
     const ip = req.headers.get('CF-Connecting-IP') || '?';
 
     if (url.pathname === '/room' && req.method === 'POST') {
@@ -31,6 +33,8 @@ export default {
       }
       return json({ error: 'busy' }, 503);
     }
+    const pr = await handlePrefs(req, env, url, json, ip); // 雲端同步 (beta)
+    if (pr) return pr;
     const m = url.pathname.match(/^\/room\/(\d{4})$/);
     if (m && req.headers.get('Upgrade') === 'websocket') {
       if (!CODE.test(m[1])) return json({ error: 'no room' }, 404);

@@ -38,3 +38,24 @@ open 'http://localhost:8000/?sync=http://127.0.0.1:8787'
 - Leader sends `{t:'st', pid, seq?, skip, counts, rate, st: idle|play|pause|sit|done, si, n, off, cue, at}` on every change
   and every 20 s; `{t:'end'}` ends the room. Anyone may send `{t:'time', c}` (answered with the server clock) or `ping`.
 - Server sends the last state on join, then each new one; `{t:'n', n}` (follower count) to the leader; `{t:'end'}`.
+
+## 雲端同步 (beta): Google sign-in
+
+Syncs only 常用 and 我的儀軌. Code: `src/prefs.js`. One Durable Object per Google account (keyed by Google's account id, `sub`) stores
+the email, the two lists with per-item change times, and hashed session tokens. Nothing else (no IPs, no other settings).
+
+Setup, once:
+
+1. Google Cloud Console → APIs & Services → **OAuth consent screen**: External, app name 蘭老師持誦, scopes only `openid` and `email`, then **Publish app** (In production; no review is needed for these scopes).
+2. **Credentials → Create credentials → OAuth client ID → Web application**.
+   - Authorized redirect URIs: `https://palooza.github.io/sutra/` only (no JavaScript origins are needed for the redirect flow).
+     For local testing use a separate client ID with `http://localhost:8000/`, never the production one.
+3. Put the client ID (`….apps.googleusercontent.com`, not a secret) in `GOOGLE_CLIENT_ID` in `wrangler.toml`, then `npx wrangler deploy`.
+   Until it is set, `/auth/config` answers 404 and the app hides 雲端同步. No client secret is used.
+
+Protocol (all `POST`, JSON, from `ALLOWED_ORIGINS` only):
+
+- `/auth/config` → `{client_id}`.
+- `/auth/google {id_token, nonce}` → `{token, email}`. The ID token must be signed by Google (keys from `oauth2/v3/certs`, cached, refetched for an unknown `kid`), for this client id, issued in the last 5 minutes, not used before, with the app's nonce and a verified email. 10 per minute per IP.
+- `/prefs {doc}` with `Authorization: Bearer <token>` → `{doc, email}`: the server merges the device's lists into the stored ones (newest change per item wins; deleted rituals are kept as tombstones) and returns the result. Tombstones older than ~13 months are dropped. 64 KB at most; `/prefs`, `/logout` and `/account/delete` together 60 per minute per IP.
+- Sessions expire after 6 months without use. `/logout` ends this device's session; `/account/delete` deletes everything stored for the account and signs out every device.
