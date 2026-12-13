@@ -9,7 +9,7 @@ workers_dev = true
 # pages allowed to open rooms (comma-separated, exact origins)
 ALLOWED_ORIGINS = "https://palooza.github.io,http://localhost:8000"
 # 雲端同步: the Google OAuth client ID (Web application). Not a secret. Empty = sign-in is off.
-GOOGLE_CLIENT_ID = ""
+GOOGLE_CLIENT_ID = "95467042952-4crh8sb0ufql4e4v8pmin31na8o0rgl1.apps.googleusercontent.com"
 
 [[durable_objects.bindings]]
 name = "ROOMS"
