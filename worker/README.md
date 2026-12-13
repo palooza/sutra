@@ -48,14 +48,14 @@ Setup, once:
 
 1. Google Cloud Console → APIs & Services → **OAuth consent screen**: External, app name 蘭老師持誦, scopes only `openid` and `email`, then **Publish app** (In production; no review is needed for these scopes).
 2. **Credentials → Create credentials → OAuth client ID → Web application**.
-   - Authorized JavaScript origins: `https://palooza.github.io`, `http://localhost:8000`
-   - Authorized redirect URIs: `https://palooza.github.io/sutra/`, `http://localhost:8000/`
+   - Authorized redirect URIs: `https://palooza.github.io/sutra/` only (no JavaScript origins are needed for the redirect flow).
+     For local testing use a separate client ID with `http://localhost:8000/`, never the production one.
 3. Put the client ID (`….apps.googleusercontent.com`, not a secret) in `GOOGLE_CLIENT_ID` in `wrangler.toml`, then `npx wrangler deploy`.
    Until it is set, `/auth/config` answers 404 and the app hides 雲端同步. No client secret is used.
 
 Protocol (all `POST`, JSON, from `ALLOWED_ORIGINS` only):
 
 - `/auth/config` → `{client_id}`.
-- `/auth/google {id_token, nonce}` → `{token, email}`. The ID token must be signed by Google (keys from `oauth2/v3/certs`, cached, refetched for an unknown `kid`), for this client id, issued in the last 10 minutes, with the app's nonce and a verified email. 10 per minute per IP.
-- `/prefs {doc}` with `Authorization: Bearer <token>` → `{doc, email}`: the server merges the device's lists into the stored ones (newest change per item wins; deleted rituals are kept as tombstones) and returns the result. 30 per minute per account; 64 KB at most.
-- `/logout` ends this device's session; `/account/delete` deletes everything stored for the account and signs out every device.
+- `/auth/google {id_token, nonce}` → `{token, email}`. The ID token must be signed by Google (keys from `oauth2/v3/certs`, cached, refetched for an unknown `kid`), for this client id, issued in the last 5 minutes, not used before, with the app's nonce and a verified email. 10 per minute per IP.
+- `/prefs {doc}` with `Authorization: Bearer <token>` → `{doc, email}`: the server merges the device's lists into the stored ones (newest change per item wins; deleted rituals are kept as tombstones) and returns the result. Tombstones older than ~13 months are dropped. 64 KB at most; `/prefs`, `/logout` and `/account/delete` together 60 per minute per IP.
+- Sessions expire after 6 months without use. `/logout` ends this device's session; `/account/delete` deletes everything stored for the account and signs out every device.

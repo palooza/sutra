@@ -38,8 +38,8 @@ function normG(s) {
     cn: Math.max(0, s.cn | 0), cgoal: s.cgoal === 21 ? 21 : 108, cpat: typeof s.cpat === 'string' ? s.cpat : '', tab: TABS.includes(s.tab) ? s.tab : '',
     favs: Array.isArray(s.favs) ? [...new Set(s.favs.filter(x => typeof x === 'string'))] : [], counts,
     hd: Array.isArray(s.hd) ? [...new Set(s.hd.filter(x => typeof x === 'string'))] : [], // practice or 'seq:<id>' ids that play the HD recordings
-    seqs: Array.isArray(s.seqs) ? s.seqs.filter(q => q && typeof q.id === 'string' && /^u/.test(q.id)).map(q => ({ id: q.id, title: String(q.title || '我的儀軌'),
-      items: Array.isArray(q.items) ? q.items.filter(it => it && typeof it.p === 'string').map(it => ({ k: String(it.k || newKey()), p: it.p })) : [] })) : [] };
+    seqs: Array.isArray(s.seqs) ? s.seqs.filter(q => q && typeof q.id === 'string' && /^u[0-9a-z]{4,40}$/.test(q.id)).map(q => ({ id: q.id, title: String(q.title || '我的儀軌'),
+      items: Array.isArray(q.items) ? q.items.filter(it => it && typeof it.p === 'string').map(it => ({ k: /^[0-9a-z]{1,40}$/.test(it.k) ? it.k : newKey(), p: it.p })) : [] })) : [] };
 }
 function newKey() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }
 function saveG() { try { localStorage.setItem(SKEY, JSON.stringify(window.syncSaveView ? syncSaveView(G) : G)) } catch (e) {} if (window.clDirty) clDirty() } // 共修: a follower saves its own counts and speed, not the leader's
@@ -1659,7 +1659,8 @@ document.addEventListener('keydown', e => { if (SY.role === 'fol' && !$('player'
 // The page goes to Google's own sign-in and comes back with a signed ID token (only openid + email). The sync server
 // (worker/src/prefs.js) checks it with Google's keys and gives this device its own session token. Only the two lists are
 // sent. paw:cloud keeps the token, the email, and per item when it last changed here, so the newest change wins.
-const CLOUD_ON = !!SYNC_URL && !self.BUNDLED;
+// only with the app's own server (a ?sync= test server never receives a sign-in), or on this computer for development
+const CLOUD_ON = !self.BUNDLED && (SYNC_URL === SYNC_DEFAULT || /^(localhost|127\.0\.0\.1)$/.test(location.hostname));
 const CK = 'paw:cloud';
 let CL = (() => { try { const c = JSON.parse(localStorage.getItem(CK)); return c && typeof c.tok === 'string' ? c : null } catch (e) { return null } })();
 let CID = (() => { try { return localStorage.getItem('paw:gcid') || '' } catch (e) { return '' } })(); // Google client id, as the server gives it
@@ -1691,6 +1692,16 @@ function clMerge(a, b) { // newest change wins, item by item (same as mergeDoc i
   }
   return out;
 }
+function clClean(d) { // what comes from the server is checked again before it touches the page (ids end up in attributes)
+  const FAV = /^(seq:)?[\w~-]{1,70}$/, SEQ = /^u[0-9a-z]{4,40}$/, IK = /^[0-9a-z]{1,40}$/, PRAC = /^[\w~-]{1,70}$/, ok = k => !(k in Object.prototype), num = v => typeof v === 'number' && isFinite(v);
+  const o = d && typeof d === 'object' ? d : {}, out = { f: {}, fo: [], ft: num(o.ft) ? o.ft : 0, s: {}, sd: {} };
+  for (const [k, v] of Object.entries(o.f || {})) if (ok(k) && FAV.test(k) && Array.isArray(v) && (v[0] === 0 || v[0] === 1) && num(v[1])) out.f[k] = [v[0], v[1]];
+  if (Array.isArray(o.fo)) out.fo = o.fo.filter(k => typeof k === 'string' && FAV.test(k));
+  for (const [k, q] of Object.entries(o.s || {})) if (ok(k) && SEQ.test(k) && q && num(q.t) && Array.isArray(q.items))
+    out.s[k] = { t: q.t, title: String(q.title || '我的儀軌').slice(0, 80), items: q.items.filter(it => it && IK.test(it.k) && PRAC.test(it.p)).map(it => ({ k: it.k, p: it.p })) };
+  for (const [k, v] of Object.entries(o.sd || {})) if (ok(k) && SEQ.test(k) && num(v)) out.sd[k] = v;
+  return out;
+}
 function clApply(d) { // the merged lists become this device's
   const on = k => d.f[k] && d.f[k][0] === 1, favs = d.fo.filter(on);
   for (const k of Object.keys(d.f).filter(on).sort((x, y) => d.f[x][1] - d.f[y][1])) if (!favs.includes(k)) favs.push(k);
@@ -1716,8 +1727,9 @@ async function clSync(bg) {
   try {
     const r = await clPost('/prefs', { doc: clDoc() }, bg);
     if (r.status === 401) { CL = null; clSave(); clMsg = '已登出，請重新登入。'; return }
+    if (r.status === 413) { clMsg = '資料太多，無法同步。'; return }
     if (!r.ok) throw new Error(r.status);
-    const { doc, email } = await r.json();
+    const j = await r.json(), doc = clClean(j.doc), email = j.email;
     if (!CL) return; // signed out meanwhile
     clStamp(); // a change made while we waited is newer, and is kept
     const before = JSON.stringify([G.favs, G.seqs]), d = clMerge(clDoc(), doc);
