@@ -10,6 +10,9 @@ self.addEventListener('install', e => {
     const pc = await caches.open('prefs'), pr = await pc.match('autoupdate'), pref = pr ? await pr.text() : '1';
     if (pref === '0' && (await caches.keys()).some(k => /^v\d/.test(k) && k !== VERSION)) throw new Error('auto update off');
     if (pref.startsWith('once:')) await pc.put('autoupdate', new Response(pref.slice(5))); // one manual check, then back to the setting
+    // registered as sw.js?v=<version>: install only that version (a CDN edge may still serve the old version.js)
+    const want = new URL(location.href).searchParams.get('v');
+    if (want && want !== self.APP_VERSION) throw new Error('version.js not updated yet');
     const c = await caches.open(VERSION);
     const fresh = u => new Request(u, { cache: 'reload' });
     await c.addAll(SHELL.map(fresh));
@@ -40,7 +43,9 @@ self.addEventListener('activate', e => {
 });
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
-  if (new URL(e.request.url).pathname.includes('/demo/')) return; // intro video: never cached offline
+  const u = new URL(e.request.url);
+  if (u.pathname.includes('/demo/')) return; // intro video: never cached offline
+  if (u.searchParams.has('fresh')) return; // update check: straight to the network, never cached
   e.respondWith((async () => {
     const hit = await caches.match(e.request, { ignoreSearch: true });
     if (hit) return hit;
