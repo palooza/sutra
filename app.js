@@ -1376,7 +1376,7 @@ if (G.script === 's') setScript('s');
 // follow it: same practice or ritual, skipped items, counts and speed, section and position, play and pause.
 // Times are exchanged in the server's clock (measured from each device), so a late joiner lands in the right place.
 // Set the server address here (or once with ?sync=<url> for testing).
-const SYNC_DEFAULT = 'https://sutra-sync.hoshun-yang.workers.dev';
+const SYNC_DEFAULT = 'https://sutra-sync.lanchisong.workers.dev';
 const SYNC_URL = (() => {
   const q = new URLSearchParams(location.search).get('sync');
   try { if (q != null) { if (q) localStorage.setItem('paw:syncurl', q); else localStorage.removeItem('paw:syncurl') } return (localStorage.getItem('paw:syncurl') || SYNC_DEFAULT).replace(/\/+$/, '') } catch (e) { return SYNC_DEFAULT }
