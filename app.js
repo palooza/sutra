@@ -137,32 +137,49 @@ function updPref(v) { // the service worker reads this before installing a new v
   if ('caches' in window) return caches.open('prefs').then(c => c.put('autoupdate', new Response(v))).catch(() => {});
   return Promise.resolve();
 }
+// iOS Safari does not notice a changed version.js inside an unchanged sw.js, and GitHub Pages lets browsers
+// cache files for 10 minutes. So a check reads version.js from the network (past the service worker and the
+// HTTP cache) and, when it is newer, registers sw.js?v=<that version>: a new script URL always installs.
+const verNum = v => String(v || '').split('.').map(n => +n || 0);
+const newer = (a, b) => { const x = verNum(a), y = verNum(b); for (let i = 0; i < Math.max(x.length, y.length); i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) > (y[i] || 0); return false };
+const latestVer = async url => { const t = await (await fetch(url + '?fresh=' + Date.now(), { cache: 'no-store' })).text(); return (t.match(/APP_VERSION\s*=\s*'([^']+)'/) || [])[1] || '' };
+const swOpts = { updateViaCache: 'none' };
 if (!self.BUNDLED && 'serviceWorker' in navigator) {
   const hadCtrl = !!navigator.serviceWorker.controller;
   navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadCtrl) updReady('有新版本，點一下更新') });
-  updPref(autoUpd() ? '1' : '0').then(() => navigator.serviceWorker.register('sw.js')).then(reg => {
+  // keep an existing registration as it is: re-registering from an older page could undo a newer install
+  updPref(autoUpd() ? '1' : '0').then(async () => await navigator.serviceWorker.getRegistration() || navigator.serviceWorker.register('sw.js?v=' + self.APP_VERSION, swOpts)).then(reg => {
     REG = reg; offlineStatus();
-    const check = () => { if (autoUpd()) reg.update().catch(() => {}) };
+    const check = () => { if (autoUpd()) checkUpd(true) };
     document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible') check() });
-    setInterval(check, 3600e3);
+    setInterval(check, 3600e3); setTimeout(check, 3000);
   }).catch(() => {});
 }
 if (self.BUNDLED) { if (autoUpd()) setTimeout(() => checkUpd(true), 3000) }
+let checking = false;
 async function checkUpd(quiet) {
   const say = t => { if (quiet) return; $('updmsg').textContent = t; if (!$('upd').classList.contains('ready')) { $('upd').dataset.tip = t; tipFlash($('upd')) } };
-  say('檢查中…');
+  if (checking) return say('檢查中…');
+  checking = true; say('檢查中…');
   try {
     if (self.BUNDLED) {
-      const t = await (await fetch(self.UPDATE_URL + '?t=' + Date.now(), { cache: 'no-store' })).text(), v = (t.match(/APP_VERSION\s*=\s*'([^']+)'/) || [])[1];
-      if (v && v > self.APP_VERSION) { updReady(`有新版本 ${v}，請向分享給你的人索取新的安裝檔。`); say(`有新版本 ${v}，請向分享給你的人索取新的安裝檔。`) }
+      const v = await latestVer(self.UPDATE_URL);
+      if (newer(v, self.APP_VERSION)) { updReady(`有新版本 ${v}，請向分享給你的人索取新的安裝檔。`); say(`有新版本 ${v}，請向分享給你的人索取新的安裝檔。`) }
       else say('已是最新版本。');
       return;
     }
     if (!REG) return say('無法檢查更新。');
-    await updPref('once:' + (autoUpd() ? '1' : '0')); await REG.update();
-    if (REG.installing || REG.waiting) say('正在下載新版本，完成後 ↻ 會出現紅點，再點一下即更新。');
+    await updPref('once:' + (autoUpd() ? '1' : '0'));
+    let v = ''; try { v = await latestVer('version.js') } catch (e) {}
+    // the version the newest worker was registered for (sw.js?v=…); older installs registered plain sw.js
+    const url = (REG.installing || REG.waiting || REG.active || {}).scriptURL || '';
+    const have = (url.match(/[?&]v=([^&]+)/) || [])[1] || self.APP_VERSION;
+    if (newer(v, have)) REG = await navigator.serviceWorker.register('sw.js?v=' + v, swOpts);
+    else await REG.update();
+    if (REG.installing || REG.waiting || newer(v, self.APP_VERSION)) say('正在下載新版本，完成後 ↻ 會出現紅點，再點一下即更新。');
     else { say('已是最新版本。'); updPref(autoUpd() ? '1' : '0') }
   } catch (e) { say('無法連線，請稍後再試。'); if (!self.BUNDLED) updPref(autoUpd() ? '1' : '0') }
+  finally { checking = false }
 }
 $('autoupd').onchange = () => { G.upd = $('autoupd').checked; saveG(); if (!self.BUNDLED) updPref(G.upd ? '1' : '0'); $('updmsg').textContent = '' };
 $('updnow').onclick = () => checkUpd(false);

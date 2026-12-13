@@ -87,10 +87,10 @@ One `localStorage` record, `paw:settings` (`v: 2`): script (繁/简), caption mo
    pip install opencc-python-reimplemented
    python3 tools/build_t2s.py
    ```
-3. **Bump `VERSION` in `sw.js`** (e.g. `v13` → `v14`) on every change to any file. Phones only pick up new files when the service worker changes; they then show the ↻ update icon.
+3. **Bump `self.APP_VERSION` in `version.js`** (YYYY.MM.DD.n) on every change to any file. The ↻ check reads version.js from the network and registers `sw.js?v=<new version>`, so phones (iOS Safari included) install the new files and then show the red dot on ↻.
 4. Test locally, then push to `main`. GitHub Pages redeploys within a minute or two.
 
-More than one person (and agent) pushes to `main`: fetch and rebase before pushing. `sw.js` `VERSION` is the usual conflict; take the higher number and bump once more.
+More than one person (and agent) pushes to `main`: fetch and rebase before pushing. `version.js` is the usual conflict; take the higher number and bump once more.
 
 ## Audio pipeline (outside this repo)
 
@@ -101,6 +101,6 @@ Per recording:
 1. Convert to mono and encode as 64 kb/s MP3 (`ffmpeg -ac 1 -b:a 64k`). For HD, cut the same span from the source (mono mix), encode AAC 160 kb/s (`afconvert -f m4af -d aac -b 160000 -q 127`), name it `<stem>.<sha1[:8]>.m4a` and add it to the manifest's `hd`. Check alignment by cross-correlating the decoded HD file with the source (lag 0, same sample count as the decoded MP3).
 2. Transcribe prayers with faster-whisper large-v3 (no initial prompt), then match to the reference text by pinyin to place each character. Whisper hallucinates on mantras, so mantra captions come from the known text plus onset detection.
 3. Find chant repetitions by MFCC/chroma autocorrelation and template matching (`pipeline/common.py`, `make_<id>.py`); re-cut long chant blocks with DTW against a median repetition (`pipeline/realign.py`). If a melody alternates over two repetitions, the period finder can lock onto two reps: check the autocorrelation at half the period. A second check that does not depend on the melody: count syllable nuclei (energy peaks) per repetition and compare with the number of syllables in the text; about twice as many means each cut holds two repetitions (金剛薩埵心咒 and the short 六字大明咒 were cut one per breath, but the teacher recites twice per breath).
-4. Write `data/<id>/manifest.json`, add the practice to `practices.json`, run `tools/build_t2s.py`, bump `sw.js`.
+4. Write `data/<id>/manifest.json`, add the practice to `practices.json`, run `tools/build_t2s.py`, bump `version.js`.
 
 Texts use Traditional Chinese. Rare mantra characters are replaced with common characters or short Latin syllables (e.g. 唵 → 嗡, svaha → 梭哈, RA → ra).
