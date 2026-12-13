@@ -48,6 +48,12 @@ h1{font:700 clamp(28px,6vw,42px)/1.1 var(--serif);margin:0 0 4px;letter-spacing:
 .win{height:236px;overflow:hidden;position:relative;-webkit-mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent);mask-image:linear-gradient(transparent,#000 14%,#000 86%,transparent)}
 .cap{font:500 clamp(20px,3.6vw,26px)/1.75 var(--serif);letter-spacing:.05em;padding:70px 0;transition:transform .5s ease}
 .cap .ln{display:block;opacity:.45;transition:opacity .3s}
+/* 咒・偈 lines (.v): phrases never break inside; --fs shrinks a line to fit the width (fitV) */
+em.vp{font-style:normal;white-space:nowrap}
+.v{text-wrap:balance}
+.v.nw,.v.nw .vp{white-space:nowrap}
+.v.wrap .vp{white-space:normal}
+.cap .ln.v{font-size:calc(var(--fs,1)*1em)}
 .cap .ln.on{opacity:1}
 .cap.still .ln{opacity:1}
 .cap span[data-i]{--p:0%;background:linear-gradient(90deg,#b4231b var(--p),#2a223380 var(--p));-webkit-background-clip:text;background-clip:text;color:transparent}
@@ -271,6 +277,7 @@ li.skip .no{visibility:hidden}
 .card.rdg .win{overflow-y:auto;-webkit-mask-image:none;mask-image:none;overscroll-behavior:contain}
 .card.rdg .cap{transform:none!important;transition:none;padding:6px 2px 10px;font-size:clamp(18px,3.2vw,22px);line-height:1.8;opacity:1}
 .card.rdg .cap p{margin:0 0 4px}
+.card.rdg .cap p.v{font-size:calc(var(--fs,1)*1em)}
 .rds{margin:0 0 18px}
 .rds h4{margin:0 0 6px;font:700 17px/1.4 var(--serif);color:#8a5a12}
 .rds h4 small{font:400 13px var(--sans);color:#6a5a72}
@@ -321,6 +328,7 @@ li.ei{border-bottom:1px solid var(--line);padding:4px 0}
 .rs h3 small{font:400 13px var(--sans);color:var(--dim)}
 .rs h3 .rep{margin-left:auto;font:600 13px var(--sans);color:var(--gold2)}
 .rl{margin:0;padding:2px 4px;border-radius:6px;font:500 clamp(19px,3.4vw,23px)/1.8 var(--serif);letter-spacing:.04em;cursor:pointer;color:#f3eee2b0}
+.rl.v{font-size:calc(var(--fs,1)*clamp(19px,3.4vw,23px))}
 .rl i{display:inline-block;width:.45em}
 .rl b{font-weight:500;color:#f3eee270}
 .guide .rl span.d{color:#ffd57a}
