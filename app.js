@@ -37,7 +37,7 @@ function normG(s) {
       items: Array.isArray(q.items) ? q.items.filter(it => it && typeof it.p === 'string').map(it => ({ k: String(it.k || newKey()), p: it.p })) : [] })) : [] };
 }
 function newKey() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }
-function saveG() { try { localStorage.setItem(SKEY, JSON.stringify(G)) } catch (e) {} }
+function saveG() { try { localStorage.setItem(SKEY, JSON.stringify(window.syncSaveView ? syncSaveView(G) : G)) } catch (e) {} } // 共修: a follower saves its own counts and speed, not the leader's
 // ask the browser not to evict our storage (Safari/Chrome may clear site data under pressure)
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {}) } catch (e) {}
 // backup: one small JSON file with favourites, my rituals, counts and preferences
@@ -189,7 +189,7 @@ async function loadList() {
   const [a, b] = await Promise.all([fetch('practices.json').then(r => r.json()), fetch('rituals.json').then(r => r.json()).catch(() => [])]);
   LIST = a; RIT = b; pruneToList(); offlineStatus();
 }
-const seqById = id => RIT.find(r => r.id === id) || G.seqs.find(q => q.id === id);
+const seqById = id => RIT.find(r => r.id === id) || G.seqs.find(q => q.id === id) || (window.SYNCSEQ && SYNCSEQ.id === id ? SYNCSEQ : undefined); // SYNCSEQ: the 共修 leader's own ritual
 const seqInfo = q => { const n = q.items.filter(it => it.p).length, t = q.items.length - n; return n ? `${n} 個練習${t ? `・${t} 段尚無錄音（略過）` : ''}` : '還沒有內容' };
 async function home() {
   try { sessionStorage.removeItem('paw:ret'); for (const k of Object.keys(sessionStorage)) if (k.startsWith('paw:skip:')) sessionStorage.removeItem(k) } catch (e) {}
@@ -1046,6 +1046,7 @@ async function player(id) {
     const si = pendingResume.si; pendingResume = null; const nx = fwd(si + 1);
     if (nx >= 0) { resumeSi = nx; const s = M.sections[nx]; $('sec').textContent = `接著播放：${s.group ? s.group + '・' : ''}${s.label}`; $('go').textContent = '▶ 繼續'; markCur(nx) }
   }
+  if (window.syncReady) syncReady(); // 共修: a follower catches up with the leader once the audio is ready
 }
 // ---------- 儀軌 editor ----------
 let EID = '';
@@ -1283,6 +1284,7 @@ async function reader(id) {
 function route() {
   setFull(false); Counter.hide();
   const id = decodeURIComponent(location.hash.slice(1));
+  if (id.startsWith('join=')) { window.SYNC_JOIN = id.slice(5).toUpperCase(); history.replaceState(null, '', location.pathname + location.search); setTimeout(() => window.syncPrompt && syncPrompt()); return home().catch(() => {}) } // 共修 link / QR code
   (id.startsWith('edit:') ? editor(id.slice(5)) : id ? openPractice(id) : home()).catch(e => { $('go').textContent = '載入失敗'; $('sec').textContent = String(e) });
 }
 $('infob').onclick = () => { location.hash = 'about' };
@@ -1368,7 +1370,263 @@ $('upd').onclick = () => {
 };
 for (const b of document.querySelectorAll('.lang button')) b.onclick = () => setScript(b.dataset.sc);
 if (G.script === 's') setScript('s');
+// ---------- 共修 (group practice): one leader's player drives everyone else's, in real time ----------
+// The leader's device sends its player state to a small sync server (worker/, a Cloudflare Worker with one
+// Durable Object per room) on every change, plus a heartbeat; followers play the same recording locally and
+// follow it: same practice or ritual, skipped items, counts and speed, section and position, play and pause.
+// Times are exchanged in the server's clock (measured from each device), so a late joiner lands in the right place.
+// Set the server address here (or once with ?sync=<url> for testing).
+const SYNC_DEFAULT = '';
+const SYNC_URL = (() => {
+  const q = new URLSearchParams(location.search).get('sync');
+  try { if (q != null) { if (q) localStorage.setItem('paw:syncurl', q); else localStorage.removeItem('paw:syncurl') } return (localStorage.getItem('paw:syncurl') || SYNC_DEFAULT).replace(/\/+$/, '') } catch (e) { return SYNC_DEFAULT }
+})();
+const SY = { role: '', room: '', token: '', ws: null, n: 0, off: 0, tsamp: [], last: null, lastPid: '', retry: 0, poll: 0, keep: 0, sent: null, saved: null, busy: false, again: false, opened: false, status: '' };
+window.SYNCSEQ = null;
+const srvNow = () => Date.now() + SY.off;
+const syncStore = () => { try { if (SY.role) sessionStorage.setItem('paw:sync', JSON.stringify({ role: SY.role, room: SY.room, token: SY.token })); else sessionStorage.removeItem('paw:sync') } catch (e) {} };
+
+// ----- connection -----
+function syncConnect() {
+  if (!SY.room) return;
+  const u = new URL(SYNC_URL.replace(/^http/, 'ws') + '/room/' + SY.room);
+  if (SY.role === 'lead') u.searchParams.set('lead', SY.token);
+  let ws; try { ws = new WebSocket(u) } catch (e) { return syncRetry() }
+  SY.ws = ws; SY.status = '連線中…'; syncUI();
+  ws.onopen = () => {
+    if (SY.ws !== ws) return;
+    SY.retry = 0; SY.opened = true; SY.status = ''; SY.tsamp = [];
+    for (let i = 0; i < 5; i++) setTimeout(() => syncSend({ t: 'time', c: Date.now() }), i * 400);
+    clearInterval(SY.keep); let k = 0;
+    SY.keep = setInterval(() => { if (++k % 6 === 0) syncSend({ t: 'time', c: Date.now() }); else if (ws.readyState === 1) ws.send('ping') }, 50e3);
+    if (SY.role === 'lead') { SY.sent = null; leadTick() }
+    syncUI();
+  };
+  ws.onmessage = e => {
+    if (SY.ws !== ws || e.data === 'pong') return;
+    let d; try { d = JSON.parse(e.data) } catch (err) { return }
+    if (d.t === 'time') { // keep the clock offset from the quickest of the last few round trips
+      const t = Date.now(), rtt = t - d.c; SY.tsamp = [...SY.tsamp, { rtt, off: d.s + rtt / 2 - t }].slice(-8);
+      SY.off = SY.tsamp.reduce((a, b) => b.rtt < a.rtt ? b : a).off; return;
+    }
+    if (d.t === 'n') { SY.n = d.n; syncUI(); return }
+    if (d.t === 'end') { syncLeave('共修已結束'); return }
+    if (d.t === 'st' && SY.role === 'fol') { SY.last = d; followLead() }
+  };
+  ws.onclose = e => {
+    if (SY.ws !== ws) return;
+    SY.ws = null; clearInterval(SY.keep);
+    if (!SY.room) return;
+    if (e.code === 4000) return syncLeave('共修已結束');
+    if (e.code === 4001) return syncLeave('已在另一台裝置帶領');
+    if (!SY.opened && SY.retry >= 2) return syncLeave(SY.role === 'fol' ? '找不到這個共修碼，或人數已滿' : '無法連線'); // a room that is gone or full refuses the connection
+    syncRetry();
+  };
+}
+function syncRetry() {
+  SY.status = '重新連線中…'; syncUI();
+  const ms = Math.min(30e3, 1000 * 2 ** SY.retry++);
+  setTimeout(() => { if (SY.room && !SY.ws) syncConnect() }, ms);
+}
+function syncSend(o) { if (SY.ws && SY.ws.readyState === 1) SY.ws.send(JSON.stringify(o)) }
+function syncLeave(msg) {
+  const was = SY.role;
+  if (SY.ws) { const ws = SY.ws; SY.ws = null; try { ws.close(1000) } catch (e) {} }
+  clearInterval(SY.poll); clearInterval(SY.keep);
+  if (was === 'fol') unfollow();
+  Object.assign(SY, { role: '', room: '', token: '', n: 0, last: null, lastPid: '', retry: 0, sent: null, opened: false, status: '' });
+  syncStore(); syncUI();
+  if (msg) { $('syncmsg').textContent = msg; const b = $('syncb'); b.dataset.tip = msg; tipFlash(b) }
+}
+
+// ----- leader -----
+async function syncLead() {
+  $('syncmsg').textContent = ''; $('synclead').disabled = true;
+  try {
+    const r = await fetch(SYNC_URL + '/room', { method: 'POST' });
+    if (!r.ok) throw new Error(r.status === 429 ? '請稍後再試' : '無法建立共修');
+    const d = await r.json();
+    Object.assign(SY, { role: 'lead', room: d.room, token: d.token, opened: false, retry: 0 });
+    syncStore(); syncConnect(); leadStart();
+  } catch (e) { $('syncmsg').textContent = e.message && /[^\x00-\x7f]/.test(e.message) ? e.message : '無法連線' }
+  $('synclead').disabled = false; syncUI();
+}
+function leadStart() { clearInterval(SY.poll); SY.poll = setInterval(leadTick, 250) }
+function leadSnap() { // what the leader's player is doing now
+  const o = { pid: '', st: 'idle', si: -1, n: 0, off: 0, cue: -1, rate: G.prate, skip: [], counts: {} };
+  if ($('player').hidden || !M || !PID) return o;
+  o.pid = PID; o.skip = [...SKIP].sort(); o.counts = G.counts[PID] || {};
+  if (PID.startsWith('seq:u')) { const q = seqById(PID.slice(4)); if (q) o.seq = { title: q.title, items: q.items.map(it => it.p ? { k: it.k, p: it.p } : { k: it.k, t: it.t || '' }) } }
+  if (RDON && cue) o.cue = cue.si;
+  if (state === 'sit' && S) { o.st = 'sit'; o.si = S.si; o.off = sitEl() }
+  else if (state === 'play' || state === 'pause') {
+    const c = cursor() || tl[0];
+    if (c) { o.st = state; o.si = c.si; o.n = c.n || 0; o.off = Math.max(0, (now() - c.at) * speed()) } // seconds of the recording
+  } else if ($('cnt').textContent === '圓滿') o.st = 'done';
+  return o;
+}
+function leadTick() {
+  if (SY.role !== 'lead' || !SY.ws || SY.ws.readyState !== 1) return;
+  const o = leadSnap(), sig = JSON.stringify([o.pid, o.st, o.si, o.cue, o.rate, o.skip, o.counts, o.seq]);
+  const t = Date.now(), p = SY.sent, playing = o.st === 'play';
+  // a seek shows as the player clock moving differently from the wall clock
+  const clock = state === 'play' || state === 'pause' ? now() : 0;
+  const jump = p && p.sig === sig && (o.st === 'play' || o.st === 'pause') && Math.abs(clock - (p.clock + (playing ? (t - p.t) / 1000 * (mode === 'media' ? G.prate : 1) : 0))) > 0.5;
+  if (p && p.sig === sig && !jump && t - p.t < 20e3) return;
+  SY.sent = { sig, t, clock };
+  syncSend({ t: 'st', ...o, at: srvNow() });
+}
+
+// ----- follower -----
+window.syncSaveView = g => { // what a follower stores: its own counts and speed, never the leader's
+  if (SY.role !== 'fol' || !SY.saved) return g;
+  const counts = { ...g.counts };
+  for (const [pid, c] of Object.entries(SY.saved.counts)) { if (c === undefined) delete counts[pid]; else counts[pid] = c }
+  return { ...g, counts, prate: SY.saved.prate };
+};
+function adopt(d) { // take the leader's counts, skipped items and speed (in memory only)
+  if (!SY.saved) SY.saved = { counts: {}, prate: G.prate };
+  if (!(d.pid in SY.saved.counts)) SY.saved.counts[d.pid] = G.counts[d.pid];
+  let ch = false;
+  if (JSON.stringify(G.counts[d.pid] || {}) !== JSON.stringify(d.counts)) { G.counts[d.pid] = { ...d.counts }; ch = true }
+  if (JSON.stringify([...SKIP].sort()) !== JSON.stringify([...d.skip].sort())) { SKIP = new Set(d.skip); ch = true }
+  if (ch) { M.order = M.sections.map((s, i) => i).filter(i => playable(i)); outline() }
+  if (G.prate !== d.rate) { G.prate = d.rate; applyRate(); ui() }
+}
+function unfollow() {
+  document.body.classList.remove('fol');
+  const sv = SY.saved; SY.saved = null; window.SYNCSEQ = null;
+  if (!sv) return;
+  for (const [pid, c] of Object.entries(sv.counts)) { if (c === undefined) delete G.counts[pid]; else G.counts[pid] = c }
+  G.prate = sv.prate; saveG(); applyRate();
+  if (M && !$('player').hidden) { loadSkip(); M.order = M.sections.map((s, i) => i).filter(i => playable(i)); ui(); if (state === 'pause' || state === 'play') countsChanged() }
+}
+window.syncReady = () => { if (SY.role === 'fol') followLead() };
+async function followLead() {
+  if (SY.busy) { SY.again = true; return }
+  const d = SY.last; if (SY.role !== 'fol' || !d) return;
+  if (d.seq) window.SYNCSEQ = { id: d.pid.slice(4), title: d.seq.title, items: d.seq.items };
+  if (!d.pid) return;
+  if (d.pid !== SY.lastPid) { // the leader opened another practice: go there (a follower who stepped away stays away until then)
+    SY.lastPid = d.pid;
+    if (PID !== d.pid || $('player').hidden) { if (decodeURIComponent(location.hash.slice(1)) === d.pid) route(); else location.hash = d.pid; return }
+  }
+  if (PID !== d.pid || $('player').hidden || !M || prepping || !hasAudio()) return; // still loading: syncReady() calls back
+  SY.busy = true;
+  try { adopt(d); await follow(d) } catch (e) { console.warn('共修', e) }
+  SY.busy = false;
+  if (SY.again) { SY.again = false; followLead() }
+}
+// recording seconds into (si, n) where the leader is now
+const leadOff = d => d.off + (d.st === 'play' ? Math.max(0, (srvNow() - d.at) / 1000) * d.rate : 0);
+const tlAt = (list, d) => { const e = list.find(x => x.si === d.si && (x.n || 0) === d.n) || list.find(x => x.si === d.si); return e ? e.at + leadOff(d) / speed() : null };
+async function follow(d) {
+  if (d.cue >= 0) { // the leader is on a reading step: show it here too
+    if (RDON && cue && cue.si === d.cue) return;
+    if (state === 'play') await go();
+    if (state === 'sit') { clearSit(); state = 'idle' }
+    const m = marks.find(x => x.si === d.cue) || { si: d.cue, t: tEnd };
+    m.done = true; setBtns(); return showCue(m);
+  }
+  if (d.st === 'idle') { if (state !== 'idle' || RDON) { stopAll(); state = 'idle'; idleView() } return }
+  if (d.st === 'done') { if (state !== 'idle' || $('cnt').textContent !== '圓滿') finish(true); return }
+  if (d.st === 'sit') { if (state !== 'sit' || !S || S.si !== d.si) startSit(d.si); return }
+  if (!M.sections[d.si]) return;
+  const live = mode === 'live', fresh = !live && (!media || media.key !== planKey());
+  const t = !fresh ? tlAt(tl, d) : null;
+  // this device just reached a reading step, a sit or the end on its own, a moment before the leader: let the leader catch up
+  if (t != null && !fresh) {
+    const ahead = mk => mk && mk.t - t < 1.5 && mk.t - t > -0.3;
+    if (RDON && cue && ahead(cue)) return;
+    if (state === 'sit' && S && ahead(marks.find(x => x.si === S.si))) return;
+    if (state === 'idle' && $('cnt').textContent === '圓滿' && tEnd - t < 1.5) return;
+  }
+  if (state === 'idle' || state === 'sit' || RDON || fresh) {
+    let m = null; if (!live) try { m = await render() } catch (e) {}
+    if (m) await playFrom(d.si, tlAt(m.tl, d)); else await playFrom(d.si);
+    if (d.st === 'pause' && state === 'play') await go();
+    SY.again = true; return; // starting takes a moment: check the position once more
+  }
+  if (d.st === 'pause' && state === 'play') await go();
+  const tt = tlAt(tl, d);
+  if (tt != null) {
+    const drift = now() - tt;
+    if (!live && Math.abs(drift) > (d.st === 'play' ? 0.25 : 0.12)) {
+      AUD.currentTime = Math.max(0, tt); startPos = tt;
+      for (const mk of marks) mk.done = mk.t < tt - 0.1;
+      lastKey = ''; frame();
+    } else if (live && (cursor() || {}).si !== d.si) { await playFrom(d.si); if (d.st === 'pause') await go(); return }
+  }
+  if (d.st === 'play' && state === 'pause') await go();
+}
+async function syncJoin(code) {
+  code = (code || '').trim().toUpperCase();
+  if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) { $('syncmsg').textContent = '共修碼是 6 個字母或數字'; return }
+  // unlock both audio elements inside this tap (iOS): followers start playing without a tap of their own
+  if (!unlocked) { if (!AUD.src) AUD.src = SILENT; AUD.play().then(() => { unlocked = true }).catch(() => {}) }
+  if (!sunlocked && !S) { SAUD.src = SILENT; SAUD.play().then(() => { sunlocked = true }).catch(() => {}) }
+  if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
+  if (SY.role) syncLeave();
+  Object.assign(SY, { role: 'fol', room: code, opened: false, retry: 0 });
+  document.body.classList.add('fol');
+  syncStore(); syncConnect(); syncUI(); $('syncp').hidden = true;
+}
+
+// ----- panel -----
+let QRL = null;
+const loadQR = () => QRL || (QRL = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'lib/qrcode.js'; s.onload = ok; s.onerror = () => { QRL = null; no() }; document.head.appendChild(s) }));
+const joinLink = () => location.origin + location.pathname + '#join=' + SY.room;
+function syncUI() {
+  const b = $('syncb'), on = !!SY.role;
+  b.classList.toggle('on', on);
+  b.setAttribute('aria-label', on ? `共修 ${SY.room}` : '共修');
+  $('sync0').hidden = on; $('syncL').hidden = SY.role !== 'lead'; $('syncF').hidden = SY.role !== 'fol';
+  if (SY.role === 'lead') {
+    $('syncLc').textContent = SY.room; $('syncn').textContent = SY.status || `${SY.n} 人已加入`;
+    if ($('syncqr').dataset.room !== SY.room) loadQR().then(() => {
+      const q = qrcode(0, 'M'); q.addData(joinLink()); q.make();
+      $('syncqr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); $('syncqr').dataset.room = SY.room;
+    }).catch(() => {});
+  }
+  if (SY.role === 'fol') { $('syncFc').textContent = SY.room; $('syncFs').textContent = SY.status || '跟隨帶領者播放' }
+}
+window.syncPrompt = () => { // a join link or QR code: one tap to join (it also lets the audio play)
+  const code = window.SYNC_JOIN; window.SYNC_JOIN = '';
+  if (!code || SY.room === code) return;
+  if (SY.role) syncLeave();
+  $('synccin').value = code; $('syncmsg').textContent = ''; syncUI(); $('syncp').hidden = false; $('syncjoin').focus();
+};
+$('syncb').hidden = $('syncguide').hidden = !SYNC_URL || !!self.BUNDLED;
+$('syncb').onclick = () => { $('syncmsg').textContent = ''; syncUI(); $('syncp').hidden = false };
+$('syncp').onclick = e => { if (e.target === $('syncp') || e.target.closest('#syncx')) $('syncp').hidden = true };
+$('synclead').onclick = syncLead;
+$('syncjoin').onclick = () => syncJoin($('synccin').value);
+$('synccin').onkeydown = e => { if (e.key === 'Enter') syncJoin($('synccin').value) };
+$('synccin').oninput = () => { $('synccin').value = $('synccin').value.toUpperCase().replace(/[^A-Z0-9]/g, '') };
+$('syncend').onclick = () => { syncSend({ t: 'end' }); syncLeave() };
+$('syncleave').onclick = () => { syncLeave(); $('syncp').hidden = true };
+$('syncshare').onclick = async () => {
+  const url = joinLink();
+  if (navigator.share) { try { await navigator.share({ title: '共修', url }) } catch (e) {} return }
+  try { await navigator.clipboard.writeText(url); $('syncshare').dataset.tip = '已複製連結'; tipFlash($('syncshare')) } catch (e) {}
+};
+// a follower's own player controls are off: the leader drives (reading steps keep their tap counters)
+const FOLBLOCK = '#go,#prev,#next,#stop,#outline button,#pspd button,#win,#rdgo,#rdopen,#rcskip,#rcopen';
+document.addEventListener('click', e => {
+  if (SY.role !== 'fol' || $('player').hidden || e.target.closest('.tally')) return;
+  if (e.target.closest(FOLBLOCK)) { e.stopPropagation(); e.preventDefault(); const b = $('syncb'); b.dataset.tip = '共修中，由帶領者控制'; tipFlash(b) }
+}, true);
+document.addEventListener('keydown', e => { if (SY.role === 'fol' && !$('player').hidden && [' ', 'ArrowLeft', 'ArrowRight', '<', '>'].includes(e.key) && e.target.tagName !== 'INPUT') e.stopPropagation() }, true);
+// a reload keeps the room: the leader reconnects; a follower taps 加入 once more (audio needs a tap)
+(() => {
+  if (!SYNC_URL || self.BUNDLED) return;
+  let s = null; try { s = JSON.parse(sessionStorage.getItem('paw:sync') || 'null') } catch (e) {}
+  if (!s || !s.room) return;
+  if (s.role === 'lead' && s.token) { Object.assign(SY, { role: 'lead', room: s.room, token: s.token }); syncConnect(); leadStart(); syncUI() }
+  else if (s.role === 'fol') { try { sessionStorage.removeItem('paw:sync') } catch (e) {} window.SYNC_JOIN = s.room; syncPrompt() }
+})();
+AUD.addEventListener('play', () => leadTick()); AUD.addEventListener('pause', () => leadTick()); AUD.addEventListener('seeked', () => leadTick());
 addEventListener('hashchange', route);
-if (/[?&]debug\b/.test(location.search)) window.__paw = { G: () => G, saveG, AUD, marks: () => marks, M: () => M, cursor, state: () => state };
+if (/[?&]debug\b/.test(location.search)) window.__paw = { G: () => G, saveG, AUD, marks: () => marks, M: () => M, cursor, state: () => state, sync: () => ({ ...SY, ws: !!SY.ws, skip: [...SKIP] }) };
 route();
 }

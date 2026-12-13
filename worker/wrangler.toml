@@ -1,0 +1,29 @@
+# 共修 sync server: a Cloudflare Worker with one Durable Object per room.
+# Deploy from this folder:  npx wrangler login  (once), then  npx wrangler deploy
+name = "sutra-sync"
+main = "src/index.js"
+compatibility_date = "2026-11-01"
+workers_dev = true
+
+[vars]
+# pages allowed to open rooms (comma-separated, exact origins)
+ALLOWED_ORIGINS = "https://palooza.github.io,http://localhost:8000"
+
+[[durable_objects.bindings]]
+name = "ROOMS"
+class_name = "Room"
+
+[[migrations]]
+tag = "v1"
+new_sqlite_classes = ["Room"]   # SQLite-backed: the only kind the Free plan allows
+
+# per-IP limits (namespace ids are any numbers unique in the account)
+[[ratelimits]]
+name = "CREATE_LIMIT"
+namespace_id = "7101"
+simple = { limit = 5, period = 60 }
+
+[[ratelimits]]
+name = "JOIN_LIMIT"
+namespace_id = "7102"
+simple = { limit = 30, period = 60 }
