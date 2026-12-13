@@ -1301,7 +1301,7 @@ async function reader(id) {
 function route() {
   setFull(false); Counter.hide();
   const id = decodeURIComponent(location.hash.slice(1));
-  if (id.startsWith('join=')) { window.SYNC_JOIN = id.slice(5).replace(/\D/g, ''); history.replaceState(null, '', location.pathname + location.search); setTimeout(() => window.syncPrompt && syncPrompt()); return home().catch(() => {}) } // 共修 link / QR code
+  if (id.startsWith('join=')) { window.SYNC_JOIN = id.slice(5).replace(/\D/g, ''); history.replaceState(null, '', location.pathname + location.search); setTimeout(() => window.syncPrompt && syncPrompt()); return home().catch(() => {}) } // 共修 link
   (id.startsWith('edit:') ? editor(id.slice(5)) : id ? openPractice(id) : home()).catch(e => { $('go').textContent = '載入失敗'; $('sec').textContent = String(e) });
 }
 $('infob').onclick = () => { location.hash = 'about' };
@@ -1427,14 +1427,15 @@ function syncConnect() {
       SY.off = SY.tsamp.reduce((a, b) => b.rtt < a.rtt ? b : a).off; return;
     }
     if (d.t === 'n') { SY.n = d.n; syncUI(); return }
-    if (d.t === 'end') { syncLeave('共修已結束'); return }
+    if (d.t === 'end') { syncLeave('共修已結束'); if (state === 'play') go(); return }
+    if (d.t === 'lead') { SY.status = d.on ? '' : '帶領者暫時離線'; syncUI(); return }
     if (d.t === 'st' && SY.role === 'fol') { SY.last = d; followLead() }
   };
   ws.onclose = e => {
     if (SY.ws !== ws) return;
     SY.ws = null; clearInterval(SY.keep);
     if (!SY.room) return;
-    if (e.code === 4000) return syncLeave('共修已結束');
+    if (e.code === 4000) { const fol = SY.role === 'fol'; syncLeave('共修已結束'); if (fol && state === 'play') go(); return }
     if (e.code === 4001) return syncLeave('已在另一台裝置帶領');
     if (!SY.opened && SY.retry >= 2) return syncLeave(SY.role === 'fol' ? '找不到這個共修碼，或人數已滿' : '無法連線'); // a room that is gone or full refuses the connection
     syncRetry();
@@ -1458,13 +1459,16 @@ function syncLeave(msg) {
 
 // ----- leader -----
 async function syncLead() {
+  const want = $('synccin').value.replace(/\D/g, '');
+  if (want && want.length !== 4) { $('syncmsg').textContent = '房間號是 4 位數字'; return }
   $('syncmsg').textContent = ''; $('synclead').disabled = true;
   try {
-    const r = await fetch(SYNC_URL + '/room', { method: 'POST' });
+    const r = await fetch(SYNC_URL + '/room' + (want ? '?code=' + want : ''), { method: 'POST' });
     if (!r.ok) throw new Error(r.status === 429 ? '請稍後再試' : '無法建立共修');
     const d = await r.json();
     Object.assign(SY, { role: 'lead', room: d.room, token: d.token, opened: false, retry: 0 });
     syncStore(); syncConnect(); leadStart();
+    if (want && d.room !== want) $('syncmsg').textContent = `${want} 已有人使用，改用 ${d.room}`;
   } catch (e) { $('syncmsg').textContent = e.message && /[^\x00-\x7f]/.test(e.message) ? e.message : '無法連線' }
   $('synclead').disabled = false; syncUI();
 }
@@ -1524,14 +1528,32 @@ window.syncReady = () => { if (SY.role === 'fol') followLead() };
 // While both play, a follower checks its position 5 times a second against the leader's (extrapolated on the shared
 // clock): more than 0.25 s off jumps there; a smaller gap is closed by playing up to 4% faster or slower (pitch kept),
 // so the phones stay within a few hundredths of a second without audible jumps.
+// iPhone/iPad: Safari reports the playing position in coarse steps and can go quiet after playback-rate changes or
+// repeated jumps, so there the follower never changes the rate, waits for a steady reading (median of 5) and jumps
+// only when more than 0.12 s off, at most every 3 s, aiming ahead by the delay it measured after its last jump.
+const IOS = /iP(hone|ad|od)/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1) || /[?&]ios\b/.test(location.search);
+const FX = { hold: 0, samp: [], nudge: 0, bias: 0, seekAt: -1e9, measure: false };
+AUD.addEventListener('playing', () => { FX.hold = performance.now() + 800; FX.samp = [] });
+function folSeek(tt) {
+  const to = Math.max(0, tt + FX.bias);
+  AUD.currentTime = to; startPos = to; for (const mk of marks) mk.done = mk.t < to - 0.1;
+  FX.seekAt = performance.now(); FX.hold = FX.seekAt + 1200; FX.samp = []; FX.measure = true;
+  if (FX.nudge) { FX.nudge = 0; AUD.playbackRate = G.prate }
+}
 function folTick() {
-  const d = SY.last;
-  if (SY.role !== 'fol' || SY.busy || !d || d.st !== 'play' || d.cue >= 0 || state !== 'play' || mode !== 'media' || RDON || !M || PID !== d.pid || $('player').hidden || !media || media.key !== planKey()) return;
+  const d = SY.last, t = performance.now();
+  if (SY.role !== 'fol' || SY.busy || !d || d.st !== 'play' || d.cue >= 0 || mode !== 'media' || RDON || !M || PID !== d.pid || $('player').hidden || !media || media.key !== planKey()) { FX.samp = []; return }
+  if (state === 'pause' && t > FX.hold) { FX.hold = t + 1500; go(); return } // stopped on its own while the leader plays: start again
+  if (state !== 'play' || AUD.seeking || t < FX.hold) return;
   const tt = tlAt(tl, d); if (tt == null) return;
-  const drift = AUD.currentTime - tt;
-  if (Math.abs(drift) > 0.25) { AUD.currentTime = Math.max(0, tt); startPos = tt; for (const mk of marks) mk.done = mk.t < tt - 0.1; AUD.playbackRate = d.rate; return }
-  const r = Math.abs(drift) < 0.012 ? d.rate : d.rate * (1 - Math.max(-0.04, Math.min(0.04, drift * 0.5)));
-  if (Math.abs(AUD.playbackRate - r) > 0.001) AUD.playbackRate = r;
+  FX.samp = [...FX.samp, AUD.currentTime - tt].slice(-5); if (FX.samp.length < 5) return;
+  const drift = [...FX.samp].sort((a, b) => a - b)[2], a = Math.abs(drift);
+  if (FX.measure) { FX.measure = false; if (a < 1) FX.bias = Math.max(-0.2, Math.min(0.4, FX.bias - drift)) } // where the last jump really landed
+  if (a > (IOS ? 0.12 : 0.25) && (t - FX.seekAt > 3000 || a > 1)) return folSeek(tt);
+  if (IOS) return;
+  if (!FX.nudge && a > 0.02) FX.nudge = 1; else if (FX.nudge && a < 0.006) FX.nudge = 0;
+  const r = FX.nudge ? d.rate * (1 - Math.max(-0.04, Math.min(0.04, drift * 0.5))) : d.rate;
+  if (Math.abs(AUD.playbackRate - r) > 0.002) AUD.playbackRate = r;
 }
 async function followLead() {
   if (SY.busy) { SY.again = true; return }
@@ -1582,7 +1604,7 @@ async function follow(d) {
   const tt = tlAt(tl, d);
   if (tt != null) {
     const drift = now() - tt;
-    if (!live && Math.abs(drift) > (d.st === 'play' ? 0.25 : 0.03)) {
+    if (!live && d.st === 'pause' && Math.abs(drift) > 0.03) { // while playing, folTick() keeps it aligned
       AUD.currentTime = Math.max(0, tt); startPos = tt;
       for (const mk of marks) mk.done = mk.t < tt - 0.1;
       lastKey = ''; frame();
@@ -1604,8 +1626,6 @@ async function syncJoin(code) {
 }
 
 // ----- panel -----
-let QRL = null;
-const loadQR = () => QRL || (QRL = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'lib/qrcode.js'; s.onload = ok; s.onerror = () => { QRL = null; no() }; document.head.appendChild(s) }));
 const joinLink = () => location.origin + location.pathname + '#join=' + SY.room;
 function syncUI() {
   const b = $('syncb'), on = !!SY.role;
@@ -1614,21 +1634,17 @@ function syncUI() {
   $('sync0').hidden = on; $('syncL').hidden = SY.role !== 'lead'; $('syncF').hidden = SY.role !== 'fol';
   if (SY.role === 'lead') {
     $('syncLc').textContent = SY.room; $('syncn').textContent = SY.status || `${SY.n} 人已加入`;
-    if ($('syncqr').dataset.room !== SY.room) loadQR().then(() => {
-      const q = qrcode(0, 'M'); q.addData(joinLink()); q.make();
-      $('syncqr').innerHTML = q.createSvgTag({ cellSize: 4, margin: 2, scalable: true }); $('syncqr').dataset.room = SY.room;
-    }).catch(() => {});
   }
   if (SY.role === 'fol') { $('syncFc').textContent = SY.room; $('syncFs').textContent = SY.status || '跟隨帶領者播放' }
 }
-window.syncPrompt = () => { // a join link or QR code: one tap to join (it also lets the audio play)
+window.syncPrompt = () => { // a join link: one tap to join (it also lets the audio play)
   const code = window.SYNC_JOIN; window.SYNC_JOIN = '';
   if (!code || SY.room === code) return;
   if (SY.role) syncLeave();
   $('synccin').value = code; $('syncmsg').textContent = ''; syncUI(); $('syncp').hidden = false; $('syncjoin').focus();
 };
 $('syncb').hidden = $('syncguide').hidden = !SYNC_URL || !!self.BUNDLED;
-$('syncb').onclick = () => { $('syncmsg').textContent = ''; syncUI(); $('syncp').hidden = false };
+$('syncb').onclick = () => { $('syncmsg').textContent = ''; if (!SY.role) $('synccin').value = ''; syncUI(); $('syncp').hidden = false };
 $('syncp').onclick = e => { if (e.target === $('syncp') || e.target.closest('#syncx')) $('syncp').hidden = true };
 $('synclead').onclick = syncLead;
 $('syncjoin').onclick = () => syncJoin($('synccin').value);

@@ -4,7 +4,7 @@
 import { DurableObject } from 'cloudflare:workers';
 
 const CODE = /^\d{4}$/; // 4-digit room code: easy to read aloud and type
-const MAX_PEERS = 30, IDLE_MS = 10 * 60e3, MAX_MS = 3 * 3600e3, MAX_MSG = 8192, MSG_WIN = 10e3, MSG_MAX = 40;
+const MAX_PEERS = 30, IDLE_MS = 3 * 60e3, MAX_MS = 3 * 3600e3, MAX_MSG = 8192, MSG_WIN = 10e3, MSG_MAX = 40;
 
 const rand = n => { const b = crypto.getRandomValues(new Uint8Array(n)); return b };
 const newCode = () => { for (;;) { const x = new Uint16Array(rand(2).buffer)[0]; if (x < 60000) return String(x % 10000).padStart(4, '0') } }; // unbiased 0000–9999
@@ -24,8 +24,9 @@ export default {
 
     if (url.pathname === '/room' && req.method === 'POST') {
       if (env.CREATE_LIMIT && !(await env.CREATE_LIMIT.limit({ key: ip })).success) return json({ error: 'busy' }, 429);
-      for (let i = 0; i < 40; i++) { // a code in use (an open room) is never handed out twice: try another
-        const room = newCode(), token = await env.ROOMS.get(env.ROOMS.idFromName(room)).create();
+      const want = url.searchParams.get('code');
+      for (let i = 0; i < 40; i++) { // the leader's own number if free; a code in use (an open room) is never handed out twice
+        const room = i === 0 && want && CODE.test(want) ? want : newCode(), token = await env.ROOMS.get(env.ROOMS.idFromName(room)).create();
         if (token) return json({ room, token });
       }
       return json({ error: 'busy' }, 503);
@@ -92,6 +93,7 @@ export class Room extends DurableObject {
     if (lead && (await sha(tok)) !== meta.th) return new Response('forbidden', { status: 403 });
     if (!lead && this.ctx.getWebSockets('fol').length >= MAX_PEERS) return new Response('full', { status: 429 });
     if (lead) for (const w of this.ctx.getWebSockets('lead')) { try { w.close(4001, 'replaced') } catch (e) {} } // the leader reconnected
+    if (lead) this.toFollowers('{"t":"lead","on":true}');
     const [client, server] = Object.values(new WebSocketPair());
     this.ctx.acceptWebSocket(server, [lead ? 'lead' : 'fol']);
     server.serializeAttachment({ lead, w: now, n: 0 });
@@ -108,6 +110,7 @@ export class Room extends DurableObject {
     this.active = now;
     if (force || now - this.saved > 60e3) { this.saved = now; await this.ctx.storage.put(this.last ? { active: now, last: this.last } : { active: now }) }
   }
+  toFollowers(msg) { for (const w of this.ctx.getWebSockets('fol')) { try { w.send(msg) } catch (e) {} } }
   sendCount() {
     const n = this.ctx.getWebSockets('fol').filter(w => w.readyState === 1).length, msg = JSON.stringify({ t: 'n', n });
     for (const w of this.ctx.getWebSockets('lead')) { try { w.send(msg) } catch (e) {} }
@@ -134,12 +137,20 @@ export class Room extends DurableObject {
       await this.end();
     }
   }
-  async webSocketClose(ws, code) { try { ws.close(code === 1005 ? 1000 : code, 'bye') } catch (e) {} this.sendCount() }
-  async webSocketError(ws) { try { ws.close(1011, 'error') } catch (e) {} this.sendCount() }
+  async webSocketClose(ws, code) { try { ws.close(code === 1005 ? 1000 : code, 'bye') } catch (e) {} await this.gone(ws) }
+  async webSocketError(ws) { try { ws.close(1011, 'error') } catch (e) {} await this.gone(ws) }
+  async gone(ws) { // the leader dropped out: followers keep playing; the room ends if the leader isn't back in IDLE_MS
+    this.sendCount();
+    const a = ws.deserializeAttachment();
+    if (!a || !a.lead || this.ctx.getWebSockets('lead').some(w => w !== ws && w.readyState === 1)) return;
+    if (!(await this.ctx.storage.get('meta'))) return;
+    this.toFollowers('{"t":"lead","on":false}');
+    const now = Date.now(); await this.touch(now, true); await this.ctx.storage.setAlarm(now + IDLE_MS);
+  }
   async alarm() {
     const meta = await this.ctx.storage.get('meta'); if (!meta) return;
     const now = Date.now(), active = Math.max(this.active, (await this.ctx.storage.get('active')) || 0);
-    const busy = this.ctx.getWebSockets('lead').length > 0; // an open leader connection keeps the room (it sends a heartbeat)
+    const busy = this.ctx.getWebSockets('lead').some(w => w.readyState === 1); // an open leader connection keeps the room (it sends a heartbeat)
     if (now - meta.created >= MAX_MS || (!busy && now - active >= IDLE_MS)) return this.end();
     await this.ctx.storage.setAlarm(Math.min(meta.created + MAX_MS, (busy ? now : active) + IDLE_MS));
   }
