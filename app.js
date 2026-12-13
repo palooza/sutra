@@ -20,15 +20,20 @@ function migrateV1(s) { // v1 kept one record per practice: paw:<id> = {startAt,
   const out = { ...s, v: 2, counts: {} };
   for (const k of Object.keys(localStorage)) {
     if (!k.startsWith('paw:') || k === SKEY) continue;
-    try { const o = JSON.parse(localStorage.getItem(k)); if (o && o.counts) out.counts[k.slice(4)] = o.counts; if (o && o.caps === false) out.caps = false } catch (e) {}
+    let o = null; try { o = JSON.parse(localStorage.getItem(k)) } catch (e) {}
+    if (!o || typeof o !== 'object' || !('counts' in o || 'startAt' in o || 'caps' in o)) continue; // not a v1 record (paw:syncurl, paw:cloud, paw:gauth…): leave it
+    if (o.counts) out.counts[k.slice(4)] = o.counts; if (o.caps === false) out.caps = false;
     try { localStorage.removeItem(k) } catch (e) {}
   }
   return out;
 }
+// fields this version doesn't know (written by a newer version) are kept as they are, so going back and forth between
+// versions loses nothing; known fields are checked and fall back to their defaults; a change of meaning gets a new SV and a migration
+function keepUnknown(s) { const known = ['v', 'script', 'caps', 'view', 'wview', 'awake', 'prate', 'rspeed', 'rmode', 'upd', 'sitImg', 'cn', 'cgoal', 'cpat', 'tab', 'favs', 'counts', 'hd', 'seqs']; return Object.fromEntries(Object.entries(s).filter(([k, v]) => !known.includes(k) && /^[a-z]\w{0,30}$/i.test(k) && JSON.stringify(v).length < 20000)) }
 function normG(s) {
   const counts = {};
   if (s.counts && typeof s.counts === 'object') for (const [p, c] of Object.entries(s.counts)) if (c && typeof c === 'object') counts[p] = { ...c };
-  return { v: SV, script: s.script === 's' ? 's' : 't', caps: true, view: s.view === 'img' ? 'img' : 'cap', wview: ['cap', 'img'].includes(s.wview) ? s.wview : 'both', awake: s.awake !== false, prate: +s.prate >= PMIN && +s.prate <= PMAX ? Math.round(+s.prate / PSTEP) * PSTEP : 1, rspeed: Math.max(60, Math.min(360, +s.rspeed || 150)), rmode: s.rmode === 'plain' ? 'plain' : 'guide', upd: typeof s.upd === 'boolean' ? s.upd : null, sitImg: typeof s.sitImg === 'string' ? s.sitImg : '',
+  return { ...keepUnknown(s), v: SV, script: s.script === 's' ? 's' : 't', caps: true, view: s.view === 'img' ? 'img' : 'cap', wview: ['cap', 'img'].includes(s.wview) ? s.wview : 'both', awake: s.awake !== false, prate: +s.prate >= PMIN && +s.prate <= PMAX ? Math.round(+s.prate / PSTEP) * PSTEP : 1, rspeed: Math.max(60, Math.min(360, +s.rspeed || 150)), rmode: s.rmode === 'plain' ? 'plain' : 'guide', upd: typeof s.upd === 'boolean' ? s.upd : null, sitImg: typeof s.sitImg === 'string' ? s.sitImg : '',
     // 計數: current count, round size, pattern
     cn: Math.max(0, s.cn | 0), cgoal: s.cgoal === 21 ? 21 : 108, cpat: typeof s.cpat === 'string' ? s.cpat : '', tab: TABS.includes(s.tab) ? s.tab : '',
     favs: Array.isArray(s.favs) ? [...new Set(s.favs.filter(x => typeof x === 'string'))] : [], counts,
@@ -37,29 +42,9 @@ function normG(s) {
       items: Array.isArray(q.items) ? q.items.filter(it => it && typeof it.p === 'string').map(it => ({ k: String(it.k || newKey()), p: it.p })) : [] })) : [] };
 }
 function newKey() { return Date.now().toString(36) + Math.random().toString(36).slice(2, 6) }
-function saveG() { try { localStorage.setItem(SKEY, JSON.stringify(window.syncSaveView ? syncSaveView(G) : G)) } catch (e) {} } // 共修: a follower saves its own counts and speed, not the leader's
+function saveG() { try { localStorage.setItem(SKEY, JSON.stringify(window.syncSaveView ? syncSaveView(G) : G)) } catch (e) {} if (window.clDirty) clDirty() } // 共修: a follower saves its own counts and speed, not the leader's
 // ask the browser not to evict our storage (Safari/Chrome may clear site data under pressure)
 try { if (navigator.storage && navigator.storage.persist) navigator.storage.persisted().then(p => p || navigator.storage.persist()).catch(() => {}) } catch (e) {}
-// backup: one small JSON file with favourites, my rituals, counts and preferences
-async function exportG() {
-  const d = new Date(), name = `lan-sutra-backup-${d.getFullYear()}${String(d.getMonth() + 1).padStart(2, '0')}${String(d.getDate()).padStart(2, '0')}.json`;
-  const blob = new Blob([JSON.stringify({ app: 'lan-sutra', appVersion: self.APP_VERSION || '', exported: new Date().toISOString(), ...G }, null, 1)], { type: 'application/json' });
-  try { const f = new File([blob], name, { type: 'application/json' }); if (navigator.canShare && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: name }); return } } catch (e) { if (e && e.name === 'AbortError') return }
-  const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 4000);
-}
-async function importG(file) {
-  let s; try { s = JSON.parse(await file.text()) } catch (e) { $('bakmsg').textContent = '無法讀取這個檔案。'; return }
-  if (!s || typeof s !== 'object' || !('favs' in s || 'seqs' in s || 'counts' in s)) { $('bakmsg').textContent = '這不是本 App 的備份檔。'; return }
-  if ((s.v | 0) > SV) { $('bakmsg').textContent = `這個備份來自較新的版本（${s.appVersion || '?'}），請先更新 App 再還原。`; return }
-  const n = normG(s.v ? s : { ...s, v: 2 });
-  const ids = new Set(G.seqs.map(q => q.id));
-  for (const q of n.seqs) if (!ids.has(q.id)) G.seqs.push(q); else Object.assign(G.seqs.find(x => x.id === q.id), q);
-  G.favs = [...new Set([...n.favs, ...G.favs])]; G.hd = [...new Set([...n.hd, ...G.hd])];
-  for (const [p, c] of Object.entries(n.counts)) G.counts[p] = { ...(G.counts[p] || {}), ...c };
-  for (const k of ['script', 'caps', 'view', 'awake', 'prate', 'rspeed', 'rmode', 'sitImg']) G[k] = n[k];
-  if (n.cn > G.cn) { G.cn = n.cn; G.cgoal = n.cgoal; G.cpat = n.cpat }
-  saveG(); $('bakmsg').textContent = `已還原：常用 ${n.favs.length} 項、我的儀軌 ${n.seqs.length} 個。`; setTimeout(() => location.reload(), 900);
-}
 function pruneToList() {
   // Never delete the person's data here: an id we don't know (a failed fetch, a practice that
   // is renamed or comes back later) is only hidden. Favourites and ritual items are filtered when shown.
@@ -266,9 +251,6 @@ function sortable(list, commit) {
     h.focus(); commit();
   });
 }
-$('bakout').onclick = () => exportG();
-$('bakin').onclick = () => $('bakfile').click();
-$('bakfile').onchange = () => { const f = $('bakfile').files[0]; if (f) importG(f); $('bakfile').value = '' };
 sortable($('favs'), () => { const shown = [...$('favs').children].map(li => li.dataset.id); G.favs = [...shown, ...G.favs.filter(f => !shown.includes(f))]; saveG() });
 sortable($('eitems'), () => { const q = editing(); if (!q) return; const by = Object.fromEntries(q.items.map(it => [it.k, it])); q.items = [...$('eitems').children].map(li => by[li.dataset.k]); saveG() });
 
@@ -1127,10 +1109,11 @@ function page(id) {
   stopAll(); state = 'idle'; rstop(); PID = '';
   for (const sec of ['home', 'editor', 'player', 'reader', 'about', 'settings']) $(sec).hidden = sec !== id;
   $('back').hidden = false; document.querySelector('main').classList.remove('tabsOn'); scrollTo(0, 0);
-  $('appver').textContent = self.APP_VERSION || ''; $('bakmsg').textContent = ''; $('updmsg').textContent = '';
+  $('appver').textContent = self.APP_VERSION || ''; $('updmsg').textContent = '';
   $('awakeset').checked = G.awake; $('awsec').hidden = !('wakeLock' in navigator);
   $('autoupd').checked = autoUpd(); $('updsec').hidden = !!self.BUNDLED && !self.UPDATE_URL;
   document.title = id === 'about' ? '說明' : '設定';
+  if (id === 'settings') clShow();
   return Promise.resolve();
 }
 async function openPractice(id) {
@@ -1672,6 +1655,144 @@ document.addEventListener('keydown', e => { if (SY.role === 'fol' && !$('player'
   if (s.role === 'lead' && s.token) { Object.assign(SY, { role: 'lead', room: s.room, token: s.token }); syncConnect(); leadStart(); syncUI() }
   else if (s.role === 'fol') { try { sessionStorage.removeItem('paw:sync') } catch (e) {} window.SYNC_JOIN = s.room; syncPrompt() }
 })();
+// ---------- 雲端同步 (beta): sign in with Google; 常用 and 我的儀軌 follow the person to every device ----------
+// The page goes to Google's own sign-in and comes back with a signed ID token (only openid + email). The sync server
+// (worker/src/prefs.js) checks it with Google's keys and gives this device its own session token. Only the two lists are
+// sent. paw:cloud keeps the token, the email, and per item when it last changed here, so the newest change wins.
+const CLOUD_ON = !!SYNC_URL && !self.BUNDLED;
+const CK = 'paw:cloud';
+let CL = (() => { try { const c = JSON.parse(localStorage.getItem(CK)); return c && typeof c.tok === 'string' ? c : null } catch (e) { return null } })();
+let CID = (() => { try { return localStorage.getItem('paw:gcid') || '' } catch (e) { return '' } })(); // Google client id, as the server gives it
+let clMsg = '', clChain = 0, clBusy = false, clAgain = false, clTimer = 0, clDelArm = 0;
+const clSave = () => { try { if (CL) localStorage.setItem(CK, JSON.stringify(CL)); else localStorage.removeItem(CK) } catch (e) {} };
+const clPost = (path, body, keepalive) => fetch(SYNC_URL + path, { method: 'POST', cache: 'no-store', keepalive: !!keepalive, headers: { 'Content-Type': 'application/json', ...(CL ? { Authorization: 'Bearer ' + CL.tok } : {}) }, body: JSON.stringify(body || {}) });
+function clStamp() { // note what changed in the two lists since the last look; -> true if anything did
+  if (!CL) return false;
+  const now = Date.now(); let ch = false;
+  CL.f = CL.f || {}; CL.s = CL.s || {}; CL.sd = CL.sd || {};
+  const fav = new Set(G.favs);
+  for (const k of fav) if (!CL.f[k] || !CL.f[k][0]) { CL.f[k] = [1, now]; ch = true }
+  for (const k in CL.f) if (CL.f[k][0] && !fav.has(k)) { CL.f[k] = [0, now]; ch = true }
+  if (JSON.stringify(G.favs) !== JSON.stringify(CL.fo || [])) { CL.fo = [...G.favs]; CL.ft = now; ch = true }
+  const ids = new Set();
+  for (const q of G.seqs) { ids.add(q.id); const j = JSON.stringify([q.title, q.items]); if (!CL.s[q.id] || CL.s[q.id][1] !== j) { CL.s[q.id] = [now, j]; delete CL.sd[q.id]; ch = true } }
+  for (const k in CL.s) if (!ids.has(k)) { CL.sd[k] = now; delete CL.s[k]; ch = true }
+  if (ch) clSave();
+  return ch;
+}
+const clDoc = () => ({ f: CL.f, fo: CL.fo || [], ft: CL.ft || 0, sd: CL.sd, s: Object.fromEntries(G.seqs.filter(q => CL.s[q.id]).map(q => [q.id, { t: CL.s[q.id][0], title: q.title, items: q.items }])) });
+function clMerge(a, b) { // newest change wins, item by item (same as mergeDoc in worker/src/prefs.js)
+  const out = { f: {}, fo: [], ft: 0, s: {}, sd: {} };
+  for (const k of new Set([...Object.keys(a.f), ...Object.keys(b.f)])) { const x = a.f[k], y = b.f[k]; out.f[k] = !x ? y : !y ? x : y[1] > x[1] ? y : x }
+  const o = b.ft > a.ft ? b : a; out.fo = o.fo; out.ft = o.ft;
+  for (const k of new Set([...Object.keys(a.s), ...Object.keys(b.s), ...Object.keys(a.sd), ...Object.keys(b.sd)])) {
+    const x = a.s[k], y = b.s[k], q = !x ? y : !y ? x : y.t > x.t ? y : x, del = Math.max(a.sd[k] || 0, b.sd[k] || 0);
+    if (del && (!q || del >= q.t)) out.sd[k] = del; else if (q) out.s[k] = q;
+  }
+  return out;
+}
+function clApply(d) { // the merged lists become this device's
+  const on = k => d.f[k] && d.f[k][0] === 1, favs = d.fo.filter(on);
+  for (const k of Object.keys(d.f).filter(on).sort((x, y) => d.f[x][1] - d.f[y][1])) if (!favs.includes(k)) favs.push(k);
+  G.favs = [...new Set(favs)];
+  const keep = [];
+  for (const q of G.seqs) {
+    const r = d.s[q.id];
+    if (r) { q.title = r.title; q.items = r.items.map(it => ({ k: it.k, p: it.p })); keep.push(q) }
+    else { delete G.counts['seq:' + q.id]; G.hd = G.hd.filter(x => x !== 'seq:' + q.id) } // deleted on another device
+  }
+  for (const [id, r] of Object.entries(d.s)) if (!keep.some(q => q.id === id)) keep.push({ id, title: r.title, items: r.items.map(it => ({ k: it.k, p: it.p })) });
+  G.seqs = keep;
+  CL.f = d.f; CL.fo = [...G.favs]; CL.ft = d.ft; CL.sd = d.sd;
+  CL.s = Object.fromEntries(G.seqs.map(q => [q.id, [d.s[q.id].t, JSON.stringify([q.title, q.items])]]));
+}
+const clNewer = (d, sv) => d.ft !== sv.ft || Object.keys(d.f).some(k => !sv.f[k] || sv.f[k][0] !== d.f[k][0] || sv.f[k][1] !== d.f[k][1])
+  || Object.keys(d.s).some(k => !sv.s[k] || sv.s[k].t !== d.s[k].t) || Object.keys(d.sd).some(k => sv.sd[k] !== d.sd[k]);
+async function clSync(bg) {
+  clTimer = 0;
+  if (!CL || !CLOUD_ON) return;
+  if (clBusy) { clAgain = true; return }
+  clBusy = true; clStamp();
+  try {
+    const r = await clPost('/prefs', { doc: clDoc() }, bg);
+    if (r.status === 401) { CL = null; clSave(); clMsg = '已登出，請重新登入。'; return }
+    if (!r.ok) throw new Error(r.status);
+    const { doc, email } = await r.json();
+    if (!CL) return; // signed out meanwhile
+    clStamp(); // a change made while we waited is newer, and is kept
+    const before = JSON.stringify([G.favs, G.seqs]), d = clMerge(clDoc(), doc);
+    clApply(d); saveG();
+    if (clNewer(d, doc) && ++clChain <= 2) clAgain = true; else clChain = 0; // this device still has something newer: send it (twice at most: a fast clock is cut to the server's time)
+    if (typeof email === 'string') CL.email = email;
+    CL.at = Date.now(); clSave(); clMsg = '';
+    if (JSON.stringify([G.favs, G.seqs]) !== before) { if (!$('home').hidden) renderHome(); else if (!$('editor').hidden && editing() && document.activeElement !== $('ename')) renderEditor() }
+  } catch (e) { clMsg = navigator.onLine === false ? '' : '暫時無法同步，稍後會再試。' }
+  finally { clBusy = false; clUI(); if (clAgain) { clAgain = false; clLater(1500) } }
+}
+const clLater = (ms = 4000) => { if (!CL) return; clearTimeout(clTimer); clTimer = setTimeout(clSync, ms) };
+window.clDirty = () => { if (CL && clStamp()) { clChain = 0; clLater() } };
+async function clConfig() { // the server says whether sign-in is open, and with which Google client id
+  try {
+    const r = await clPost('/auth/config');
+    CID = r.ok ? String((await r.json()).client_id || '') : r.status === 404 ? '' : CID;
+    try { if (CID) localStorage.setItem('paw:gcid', CID); else localStorage.removeItem('paw:gcid') } catch (e) {}
+  } catch (e) {}
+}
+const clRnd = () => [...crypto.getRandomValues(new Uint8Array(24))].map(b => (b % 36).toString(36)).join('');
+async function clSignIn() {
+  if (!CID) await clConfig();
+  if (!CID) { clMsg = '暫時無法登入，請稍後再試。'; return clUI() }
+  const st = { nonce: clRnd(), state: clRnd(), at: Date.now() };
+  try { localStorage.setItem('paw:gauth', JSON.stringify(st)) } catch (e) {}
+  location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: CID, redirect_uri: location.origin + location.pathname,
+    response_type: 'id_token', scope: 'openid email', nonce: st.nonce, state: st.state, prompt: 'select_account' });
+}
+async function clFinish(idt, nonce) {
+  clMsg = '登入中…'; clUI();
+  try {
+    const r = await clPost('/auth/google', { id_token: idt, nonce });
+    if (!r.ok) throw new Error(r.status);
+    const { token, email } = await r.json();
+    if (!/^[0-9a-f]{64}\.[0-9a-f]{64}$/.test(token)) throw new Error('token');
+    CL = { tok: token, email: String(email || ''), f: {}, s: {}, sd: {}, fo: [], ft: 0 }; clSave(); clMsg = '';
+    await clSync();
+  } catch (e) { clMsg = '登入失敗，請再試一次。' }
+  clUI();
+}
+// back from Google: #id_token=…&state=… (or #error=…); handled before route() sees the hash
+(() => {
+  if (!/^#(.*&)?(id_token|error)=/.test(location.hash)) return;
+  const q = new URLSearchParams(location.hash.slice(1));
+  history.replaceState(null, '', location.pathname + location.search + '#settings');
+  let st = null; try { st = JSON.parse(localStorage.getItem('paw:gauth') || 'null'); localStorage.removeItem('paw:gauth') } catch (e) {}
+  const ok = CLOUD_ON && st && typeof st.state === 'string' && q.get('state') === st.state && Date.now() - st.at < 15 * 60e3;
+  if (ok && q.get('id_token')) clFinish(q.get('id_token'), st.nonce);
+  else if (q.get('error') !== 'access_denied') clMsg = '登入失敗，請再試一次。';
+})();
+function clUI() {
+  $('clsec').hidden = !CLOUD_ON || !(CID || CL);
+  $('clout').hidden = !!CL; $('clon').hidden = !CL;
+  if (CL) { const t = CL.at ? new Date(CL.at) : null; $('clwho').textContent = CL.email + (t ? `・${t.getHours()}:${String(t.getMinutes()).padStart(2, '0')} 已同步` : '') }
+  $('clmsg').textContent = clMsg; $('cldel').textContent = clDelArm ? '再按一次確認刪除' : '刪除雲端資料';
+}
+function clShow() { clDelArm = 0; clUI(); if (!CLOUD_ON) return; if (CL) clSync(); else clConfig().then(clUI) }
+$('clin').onclick = clSignIn;
+$('clexit').onclick = () => { if (CL) clPost('/logout').catch(() => {}); CL = null; clSave(); clMsg = ''; clUI() }; // this device's lists stay as they are
+$('cldel').onclick = async () => {
+  if (!clDelArm) { clDelArm = setTimeout(() => { clDelArm = 0; clUI() }, 4000); return clUI() }
+  clearTimeout(clDelArm); clDelArm = 0;
+  try { const r = await clPost('/account/delete'); if (!r.ok && r.status !== 401) throw 0; CL = null; clSave(); clMsg = '雲端資料已刪除。' } catch (e) { clMsg = '無法連線，請稍後再試。' }
+  clUI();
+};
+$('cloudguide').hidden = !CLOUD_ON;
+if (CL && CLOUD_ON) setTimeout(clSync, 1500);
+// when it syncs: pull on open and whenever the app comes back to the screen; push 4 s after a change, at once when the
+// app goes to the background (keepalive: the request finishes even if the page is frozen), and right after sign-in
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible') return clLater(800);
+  if (CL && (clTimer || clStamp())) { clearTimeout(clTimer); clTimer = 0; clSync(true) }
+});
+addEventListener('online', () => clLater(800));
 AUD.addEventListener('play', () => leadTick()); AUD.addEventListener('pause', () => leadTick()); AUD.addEventListener('seeked', () => leadTick());
 addEventListener('hashchange', route);
 if (/[?&]debug\b/.test(location.search)) window.__paw = { G: () => G, saveG, AUD, marks: () => marks, M: () => M, cursor, state: () => state, sync: () => ({ ...SY, ws: !!SY.ws, skip: [...SKIP] }), pos: () => [AUD.currentTime, Date.now() + SY.off, AUD.playbackRate] };
