@@ -35,6 +35,7 @@ Phones need HTTPS (GitHub Pages) to install the app and use it offline. Add `?de
 | `img/thangka/<key>.jpg`, `<key>-h.jpg` | Deity images: full (trimmed, ≤ 1100 px) shown in the player's 佛像 view, and 160 px head crop for the round practice icon. A practice picks one with `img` in `practices.json`. Precached. |
 | `img/thangka.json` | Title, credit and source URL per image (shown when the image is enlarged). Generated. |
 | `tools/fetch_thangka.py`, `tools/build_thangka.py` | Download the source scans (run on a home connection: Wikimedia rate-limits and the NPM IIIF server refuses cloud hosts), then trim, tone and crop them using `tools/thangka_sources.json` and `tools/thangka_heads.json`. |
+| `home.html`, `privacy.html` | Plain public pages for the Google OAuth consent screen (app home page and privacy policy, Chinese + English). Not part of the app shell. |
 | `icons/`, `manifest.webmanifest` | Install icons and web app manifest. |
 
 ## Practice manifests
