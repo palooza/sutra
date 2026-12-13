@@ -385,20 +385,70 @@ function beads(on, total) {
   }
   $('beads').innerHTML = s + `<circle cx="100" cy="${100 - R - 11}" r="5" fill="#b4231b"/>`;
 }
-function lines(text) {
-  const out = []; let cur = '';
-  for (const ch of text) {
-    if (ch === '\n') { if (cur.trim()) out.push(cur); cur = ''; continue }
-    cur += ch; if (PUN.includes(ch)) { out.push(cur); cur = '' }
-  }
-  if (cur.trim()) out.push(cur);
+// 咒 and 偈 lines stay whole where the screen allows (fitV); prose (開示, 祈請) wraps freely.
+// A line is verse-like when it has no inner punctuation (a mantra, a spaced verse, one short phrase),
+// when every phrase is short, or when most phrases have the same length (5- or 7-character verses).
+function verseLine(l) {
+  l = l.trim(); if (!/[，。、！？；：]./u.test(l)) return true;
+  const n = l.split(/[，。、！？；：「」（）！\s]+/u).filter(Boolean).map(p => [...p].length);
+  if (Math.max(...n) <= 9) return true;
+  const c = {}; n.forEach(x => c[x] = (c[x] || 0) + 1);
+  const [m, k] = Object.entries(c).sort((a, b) => b[1] - a[1])[0];
+  return +m <= 11 && k / n.length >= 0.6;
+}
+const isVerse = (kind, l) => kind === 'chant' || (kind !== 'note' && verseLine(l));
+// phrases of a line: each ends with its punctuation or the space after it, so a wrap falls only between phrases
+const phrases = l => l.match(/[，。、！？；：」）]+\s*|\s+|[^，。、！？；：」）\s]+[，。、！？；：」）]*\s*/gu) || [];
+const vhtml = (l, cell) => phrases(l).map(p => `<em class="vp">${(p.match(/[A-Za-z]+|[\s\S]/gu) || []).map(cell).join('')}</em>`).join('');
+// split words into the fewest lines of about max characters each, as even as possible (a Latin syllable counts as one)
+function wgroups(w, max) {
+  const n = w.map(x => (x.match(/[A-Za-z]+|\S/gu) || []).length), tot = n.reduce((a, b) => a + b, 0), k = Math.min(w.length, Math.ceil(tot / max));
+  if (k <= 1) return [w];
+  let best = null; // contiguous k groups minimising the longest one
+  const go = (i, g, acc, mx) => {
+    if (g === k - 1) { const r = n.slice(i).reduce((a, b) => a + b, 0), m = Math.max(mx, r); if (!best || m < best.m) best = { m, c: [...acc, i] }; return }
+    for (let j = i + 1; j <= w.length - (k - 1 - g); j++) go(j, g + 1, [...acc, i], Math.max(mx, n.slice(i, j).reduce((a, b) => a + b, 0)));
+  };
+  go(0, 0, [], 0);
+  return best.c.map((a, i) => w.slice(a, best.c[i + 1]));
+}
+function lines(text, kind) {
   const res = [];
-  for (const l of out) { const w = l.trim().split(' '); if (w.length > 5) { for (let i = 0; i < w.length; i += 4) res.push(w.slice(i, i + 4).join(' ')) } else res.push(l) }
+  for (const src of text.split('\n')) {
+    if (!src.trim()) continue;
+    const v = isVerse(kind, src), out = []; let cur = '';
+    for (const ch of src) { cur += ch; if (PUN.includes(ch)) { out.push(cur); cur = '' } }
+    if (cur.trim()) out.push(cur);
+    for (const l of out) {
+      const w = l.trim().split(' ');
+      if (v) for (const g of wgroups(w, 12)) res.push({ t: g.join(' '), v }); // 咒・偈: whole words, about 12 characters a line
+      else if (w.length > 5) { for (let i = 0; i < w.length; i += 4) res.push({ t: w.slice(i, i + 4).join(' '), v }) } else res.push({ t: l, v });
+    }
+  }
   return res;
 }
-function capHTML(text) {
+function capHTML(text, kind) {
   let i = 0;
-  return lines(text).map((l, li) => `<span class="ln" data-l="${li}">` + (l.match(/[A-Za-z]+|[\s\S]/gu) || []).map(ch => ch === ' ' ? '<i></i>' : PUN.includes(ch) ? `<b class="pu">${ch}</b>` : `<span data-i="${i++}">${esc(ch)}</span>`).join('') + '</span>').join('');
+  const cell = ch => ch === ' ' ? '<i></i>' : PUN.includes(ch) ? `<b class="pu">${ch}</b>` : `<span data-i="${i++}">${esc(ch)}</span>`;
+  return lines(text, kind).map(({ t, v }, li) => `<span class="ln${v ? ' v' : ''}" data-l="${li}">` + (v ? vhtml(t, cell) : (t.match(/[A-Za-z]+|[\s\S]/gu) || []).map(cell).join('')) + '</span>').join('');
+}
+// Shrink each verse line (.v) to fit the width, down to 15px; a line still too long then wraps between phrases,
+// each phrase shrunk to fit if it must. A phrase too long even at 15px wraps freely (.wrap).
+function fitV(root) {
+  if (!root || !root.clientWidth) return;
+  const ls = [...root.querySelectorAll('.v')]; if (!ls.length) return;
+  for (const l of ls) { l.style.removeProperty('--fs'); l.classList.remove('wrap'); l.classList.add('nw') }
+  const rg = document.createRange(), m = ls.map(l => {
+    const cs = getComputedStyle(l), pad = parseFloat(cs.paddingLeft) + parseFloat(cs.paddingRight);
+    rg.selectNodeContents(l);
+    return { l, av: l.clientWidth - pad - 2, w: rg.getBoundingClientRect().width, fs: parseFloat(cs.fontSize), p: Math.max(0, ...[...l.querySelectorAll('.vp')].map(e => e.getBoundingClientRect().width)) };
+  });
+  for (const { l, av, w, fs, p } of m) {
+    l.classList.remove('nw'); if (av <= 0 || w <= av) continue;
+    const lo = Math.min(1, 15 / fs), s = av / w >= lo ? av / w : p > av ? Math.max(lo, av / p) : 1;
+    if (s < 1) l.style.setProperty('--fs', (Math.floor(s * 990) / 1000).toFixed(3));
+    if (p * s > av) l.classList.add('wrap');
+  }
 }
 // ---------- 佛像 (img/thangka.json): head thumbnails on cards, full image in the player instead of captions ----------
 let ART = null;
@@ -432,17 +482,17 @@ async function zoom(k) {
 function still(sec) {
   const cap = $('cap'), key = sec.id + ':free';
   if (lastKey === key) return;
-  cap.innerHTML = capHTML(sec.text); cap.classList.add('still'); lastKey = key; lastLine = -1; cap.style.transform = 'translateY(0)'; setArt(sec.pid);
+  cap.innerHTML = capHTML(sec.text, sec.kind); cap.classList.add('still'); lastKey = key; lastLine = -1; cap.style.transform = 'translateY(0)'; setArt(sec.pid);
 }
 function paint(sec, T, tb, end, key) {
   const cap = $('cap'); cap.classList.remove('still');
-  if (lastKey !== key) { cap.innerHTML = capHTML(sec.text); lastKey = key; lastLine = -1; cap.style.transform = 'translateY(0)'; setArt(sec.pid) }
+  if (lastKey !== key) { cap.innerHTML = capHTML(sec.text, sec.kind); lastKey = key; lastLine = -1; cap.style.transform = 'translateY(0)'; setArt(sec.pid) }
   const sp = cap.querySelectorAll('span[data-i]'); let curLine = 0;
   for (let i = 0; i < sp.length; i++) {
     const a = T[i], b = i + 1 < T.length ? T[i + 1] : Math.min(a + 0.5, end);
     const p = tb <= a ? 0 : tb >= b ? 1 : (tb - a) / (b - a);
     sp[i].className = p >= 1 ? 'done' : ''; sp[i].style.setProperty('--p', (p * 100).toFixed(0) + '%');
-    if (tb >= a) curLine = +sp[i].parentNode.dataset.l;
+    if (tb >= a) curLine = +sp[i].closest('.ln').dataset.l;
   }
   if (curLine !== lastLine) {
     lastLine = curLine;
@@ -462,6 +512,9 @@ function setFull(on) {
   try { if (on && d.requestFullscreen && !document.fullscreenElement) d.requestFullscreen().catch(() => {}); else if (!on && document.fullscreenElement) document.exitFullscreen().catch(() => {}) } catch (e) {}
   requestAnimationFrame(recenter);
 }
+// refit verse lines when the captions or the reading text are replaced, or their width changes (rotation, split view, full screen)
+new MutationObserver(() => { fitV($('cap')); recenter() }).observe($('cap'), { childList: true });
+{ const W = new WeakMap(); const ro = new ResizeObserver(es => { for (const e of es) { const w = Math.round(e.contentRect.width); if (W.get(e.target) === w) continue; W.set(e.target, w); fitV(e.target); if (e.target.id === 'cap') recenter() } }); ro.observe($('cap')); ro.observe($('rdoc')) }
 const fmt = d => { d = Math.round(d); return `${Math.floor(d / 60)}:${String(d % 60).padStart(2, '0')}` };
 // Each row: ▶ (start from here; the only control that starts playback) · title · in a ritual, a 本次播放 checkbox at the far
 // right (✓ plays, ✕ skipped this time). A ritual item's header folds its sections away (tap the title; folded by default).
@@ -699,11 +752,11 @@ async function showCue(m) {
   card.classList.add('rdg'); $('win').hidden = false; $('art').hidden = true; card.classList.remove('split');
   $('sec').textContent = '📖 ' + s.label; $('rec').textContent = ''; $('bar').style.width = '0';
   const cap = $('cap'); cap.classList.remove('still'); cap.style.transform = 'none'; cap.innerHTML = ''; lastKey = '';
-  let secs = s.notes ? [{ label: '', text: s.text }] : null;
+  let secs = s.notes ? [{ label: '', text: s.text, kind: 'note' }] : null;
   if (!secs) try { secs = await readSecs(s.pid) } catch (e) { secs = [{ label: '', text: s.text || '' }] }
   if (cue !== m || !RDON) return;
   const one = secs.length === 1 && (!secs[0].label || secs[0].label === s.label);
-  cap.innerHTML = secs.map((x, k) => `<div class="rds">${one && !(x.count > 1) ? '' : `<h4>${esc(x.label || s.label)}${x.count > 1 ? ` <small>× ${x.count}</small>` : ''}</h4>`}${x.text.split('\n').filter(l => l.trim()).map(l => `<p>${esc(l)}</p>`).join('')}${x.count > 1 ? `<button class="tally" data-rt="${k}" data-n="${x.count}">計數 <span>0</span> / ${x.count}</button>` : ''}</div>`).join('')
+  cap.innerHTML = secs.map((x, k) => `<div class="rds">${one && !(x.count > 1) ? '' : `<h4>${esc(x.label || s.label)}${x.count > 1 ? ` <small>× ${x.count}</small>` : ''}</h4>`}${x.text.split('\n').filter(l => l.trim()).map(l => isVerse(x.kind, l) ? `<p class="v">${vhtml(l, esc)}</p>` : `<p>${esc(l)}</p>`).join('')}${x.count > 1 ? `<button class="tally" data-rt="${k}" data-n="${x.count}">計數 <span>0</span> / ${x.count}</button>` : ''}</div>`).join('')
     + `<div class="rdend"><button class="main" id="rdgo">▶ 繼續播放</button>${s.notes ? '' : '<button class="link" id="rdopen">引導閱讀 ›</button>'}</div>`;
   $('win').scrollTop = 0;
 }
@@ -727,7 +780,7 @@ function idleView() {
   exitRead();
   const s = M.sections[M.order[0]] || { label: '尚無內容', text: '' };
   $('sec').textContent = s.group ? `${s.group}・${s.label}` : s.label; $('rec').textContent = ''; $('cnt').textContent = '—'; $('of').textContent = '準備'; $('bar').style.width = '0';
-  lastKey = ''; setArt(s.kind === 'sit' ? SITART : s.pid || PID); $('cap').innerHTML = capHTML(s.text); $('cap').style.transform = 'translateY(0)'; beads(0, Math.max(1, M.order.length));
+  lastKey = ''; setArt(s.kind === 'sit' ? SITART : s.pid || PID); $('cap').innerHTML = capHTML(s.text, s.kind); $('cap').style.transform = 'translateY(0)'; beads(0, Math.max(1, M.order.length));
   markCur(-1);
   setBtns();
 }
@@ -1124,17 +1177,19 @@ async function openPractice(id) {
 // ---------- reading practices (text only): guided reading + chant counter ----------
 const R = { id: '', M: null, si: 0, li: 0, ci: 0, rep: 1, on: false, timer: 0, tally: {}, wl: null, cnt: 0, ret: null };
 const rsecs = () => R.M ? R.M.sections : [];
-function rspan(text) {
-  return text.split('\n').map((l, li) => `<p class="rl" data-l="${li}">` + (l.match(/[A-Za-z]+|[\s\S]/gu) || []).map(ch => ch === ' ' ? '<i></i>' : PUN.includes(ch) || /[「」（）！？]/.test(ch) ? `<b>${esc(ch)}</b>` : `<span>${esc(ch)}</span>`).join('') + '</p>').join('');
+function rspan(text, kind) {
+  const cell = ch => ch === ' ' ? '<i></i>' : PUN.includes(ch) || /[「」（）！？]/.test(ch) ? `<b>${esc(ch)}</b>` : `<span>${esc(ch)}</span>`;
+  return text.split('\n').map((l, li) => isVerse(kind, l) ? `<p class="rl v" data-l="${li}">${vhtml(l, cell)}</p>` : `<p class="rl" data-l="${li}">` + (l.match(/[A-Za-z]+|[\s\S]/gu) || []).map(cell).join('') + '</p>').join('');
 }
 function rrender() {
   $('rdoc').className = G.rmode;
   $('rdoc').innerHTML = rsecs().map((s, si) => {
     const n = s.count > 1 ? `<small>× ${s.count}</small>` : '';
     const tally = s.count > 1 ? `<button class="tally" data-t="${si}">計數 <span>0</span> / ${s.count}</button>` : '';
-    return `<div class="rs ${s.kind}" data-s="${si}"><h3>${esc(s.label)} ${n}<span class="rep"></span></h3>${rspan(s.text)}${tally}</div>`;
+    return `<div class="rs ${s.kind}" data-s="${si}"><h3>${esc(s.label)} ${n}<span class="rep"></span></h3>${rspan(s.text, s.kind)}${tally}</div>`;
   }).join('');
   for (const [si, n] of Object.entries(R.tally)) rtally(+si, n);
+  fitV($('rdoc'));
 }
 function rtally(si, n) {
   const b = $('rdoc').querySelector(`.tally[data-t="${si}"]`); if (!b) return;
