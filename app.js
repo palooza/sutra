@@ -1284,7 +1284,7 @@ async function reader(id) {
 function route() {
   setFull(false); Counter.hide();
   const id = decodeURIComponent(location.hash.slice(1));
-  if (id.startsWith('join=')) { window.SYNC_JOIN = id.slice(5).toUpperCase(); history.replaceState(null, '', location.pathname + location.search); setTimeout(() => window.syncPrompt && syncPrompt()); return home().catch(() => {}) } // 共修 link / QR code
+  if (id.startsWith('join=')) { window.SYNC_JOIN = id.slice(5).replace(/\D/g, ''); history.replaceState(null, '', location.pathname + location.search); setTimeout(() => window.syncPrompt && syncPrompt()); return home().catch(() => {}) } // 共修 link / QR code
   (id.startsWith('edit:') ? editor(id.slice(5)) : id ? openPractice(id) : home()).catch(e => { $('go').textContent = '載入失敗'; $('sec').textContent = String(e) });
 }
 $('infob').onclick = () => { location.hash = 'about' };
@@ -1396,9 +1396,9 @@ function syncConnect() {
   ws.onopen = () => {
     if (SY.ws !== ws) return;
     SY.retry = 0; SY.opened = true; SY.status = ''; SY.tsamp = [];
-    for (let i = 0; i < 5; i++) setTimeout(() => syncSend({ t: 'time', c: Date.now() }), i * 400);
+    for (let i = 0; i < 8; i++) setTimeout(() => syncSend({ t: 'time', c: Date.now() }), i * 250);
     clearInterval(SY.keep); let k = 0;
-    SY.keep = setInterval(() => { if (++k % 6 === 0) syncSend({ t: 'time', c: Date.now() }); else if (ws.readyState === 1) ws.send('ping') }, 50e3);
+    SY.keep = setInterval(() => syncSend({ t: 'time', c: Date.now() }), 50e3); // also keeps the connection open
     if (SY.role === 'lead') { SY.sent = null; leadTick() }
     syncUI();
   };
@@ -1406,7 +1406,7 @@ function syncConnect() {
     if (SY.ws !== ws || e.data === 'pong') return;
     let d; try { d = JSON.parse(e.data) } catch (err) { return }
     if (d.t === 'time') { // keep the clock offset from the quickest of the last few round trips
-      const t = Date.now(), rtt = t - d.c; SY.tsamp = [...SY.tsamp, { rtt, off: d.s + rtt / 2 - t }].slice(-8);
+      const t = Date.now(), rtt = t - d.c; SY.tsamp = [...SY.tsamp, { rtt, off: d.s + rtt / 2 - t }].slice(-12);
       SY.off = SY.tsamp.reduce((a, b) => b.rtt < a.rtt ? b : a).off; return;
     }
     if (d.t === 'n') { SY.n = d.n; syncUI(); return }
@@ -1472,8 +1472,10 @@ function leadTick() {
   // a seek shows as the player clock moving differently from the wall clock
   const clock = state === 'play' || state === 'pause' ? now() : 0;
   const jump = p && p.sig === sig && (o.st === 'play' || o.st === 'pause') && Math.abs(clock - (p.clock + (playing ? (t - p.t) / 1000 * (mode === 'media' ? G.prate : 1) : 0))) > 0.5;
-  if (p && p.sig === sig && !jump && t - p.t < 20e3) return;
-  SY.sent = { sig, t, clock };
+  const again = p && p.re && p.re.length && t >= p.re[0];
+  if (p && p.sig === sig && !jump && !again && t - p.t < (playing ? 5e3 : 20e3)) return;
+  const re = again ? p.re.slice(1) : p && p.sig === sig && !jump ? [] : [t + 1000, t + 3000];
+  SY.sent = { sig, t, clock, re };
   syncSend({ t: 'st', ...o, at: srvNow() });
 }
 
@@ -1494,7 +1496,7 @@ function adopt(d) { // take the leader's counts, skipped items and speed (in mem
   if (G.prate !== d.rate) { G.prate = d.rate; applyRate(); ui() }
 }
 function unfollow() {
-  document.body.classList.remove('fol');
+  document.body.classList.remove('fol'); clearInterval(SY.ft);
   const sv = SY.saved; SY.saved = null; window.SYNCSEQ = null;
   if (!sv) return;
   for (const [pid, c] of Object.entries(sv.counts)) { if (c === undefined) delete G.counts[pid]; else G.counts[pid] = c }
@@ -1502,6 +1504,18 @@ function unfollow() {
   if (M && !$('player').hidden) { loadSkip(); M.order = M.sections.map((s, i) => i).filter(i => playable(i)); ui(); if (state === 'pause' || state === 'play') countsChanged() }
 }
 window.syncReady = () => { if (SY.role === 'fol') followLead() };
+// While both play, a follower checks its position 5 times a second against the leader's (extrapolated on the shared
+// clock): more than 0.25 s off jumps there; a smaller gap is closed by playing up to 4% faster or slower (pitch kept),
+// so the phones stay within a few hundredths of a second without audible jumps.
+function folTick() {
+  const d = SY.last;
+  if (SY.role !== 'fol' || SY.busy || !d || d.st !== 'play' || d.cue >= 0 || state !== 'play' || mode !== 'media' || RDON || !M || PID !== d.pid || $('player').hidden || !media || media.key !== planKey()) return;
+  const tt = tlAt(tl, d); if (tt == null) return;
+  const drift = AUD.currentTime - tt;
+  if (Math.abs(drift) > 0.25) { AUD.currentTime = Math.max(0, tt); startPos = tt; for (const mk of marks) mk.done = mk.t < tt - 0.1; AUD.playbackRate = d.rate; return }
+  const r = Math.abs(drift) < 0.012 ? d.rate : d.rate * (1 - Math.max(-0.04, Math.min(0.04, drift * 0.5)));
+  if (Math.abs(AUD.playbackRate - r) > 0.001) AUD.playbackRate = r;
+}
 async function followLead() {
   if (SY.busy) { SY.again = true; return }
   const d = SY.last; if (SY.role !== 'fol' || !d) return;
@@ -1551,7 +1565,7 @@ async function follow(d) {
   const tt = tlAt(tl, d);
   if (tt != null) {
     const drift = now() - tt;
-    if (!live && Math.abs(drift) > (d.st === 'play' ? 0.25 : 0.12)) {
+    if (!live && Math.abs(drift) > (d.st === 'play' ? 0.25 : 0.03)) {
       AUD.currentTime = Math.max(0, tt); startPos = tt;
       for (const mk of marks) mk.done = mk.t < tt - 0.1;
       lastKey = ''; frame();
@@ -1560,15 +1574,15 @@ async function follow(d) {
   if (d.st === 'play' && state === 'pause') await go();
 }
 async function syncJoin(code) {
-  code = (code || '').trim().toUpperCase();
-  if (!/^[A-HJ-NP-Z2-9]{6}$/.test(code)) { $('syncmsg').textContent = '共修碼是 6 個字母或數字'; return }
+  code = (code || '').replace(/\D/g, '');
+  if (!/^\d{4}$/.test(code)) { $('syncmsg').textContent = '共修碼是 4 位數字'; return }
   // unlock both audio elements inside this tap (iOS): followers start playing without a tap of their own
   if (!unlocked) { if (!AUD.src) AUD.src = SILENT; AUD.play().then(() => { unlocked = true }).catch(() => {}) }
   if (!sunlocked && !S) { SAUD.src = SILENT; SAUD.play().then(() => { sunlocked = true }).catch(() => {}) }
   if (ctx && ctx.state !== 'running') ctx.resume().catch(() => {});
   if (SY.role) syncLeave();
   Object.assign(SY, { role: 'fol', room: code, opened: false, retry: 0 });
-  document.body.classList.add('fol');
+  document.body.classList.add('fol'); clearInterval(SY.ft); SY.ft = setInterval(folTick, 200);
   syncStore(); syncConnect(); syncUI(); $('syncp').hidden = true;
 }
 
@@ -1602,7 +1616,7 @@ $('syncp').onclick = e => { if (e.target === $('syncp') || e.target.closest('#sy
 $('synclead').onclick = syncLead;
 $('syncjoin').onclick = () => syncJoin($('synccin').value);
 $('synccin').onkeydown = e => { if (e.key === 'Enter') syncJoin($('synccin').value) };
-$('synccin').oninput = () => { $('synccin').value = $('synccin').value.toUpperCase().replace(/[^A-Z0-9]/g, '') };
+$('synccin').oninput = () => { $('synccin').value = $('synccin').value.replace(/\D/g, '').slice(0, 4) };
 $('syncend').onclick = () => { syncSend({ t: 'end' }); syncLeave() };
 $('syncleave').onclick = () => { syncLeave(); $('syncp').hidden = true };
 $('syncshare').onclick = async () => {
@@ -1627,6 +1641,6 @@ document.addEventListener('keydown', e => { if (SY.role === 'fol' && !$('player'
 })();
 AUD.addEventListener('play', () => leadTick()); AUD.addEventListener('pause', () => leadTick()); AUD.addEventListener('seeked', () => leadTick());
 addEventListener('hashchange', route);
-if (/[?&]debug\b/.test(location.search)) window.__paw = { G: () => G, saveG, AUD, marks: () => marks, M: () => M, cursor, state: () => state, sync: () => ({ ...SY, ws: !!SY.ws, skip: [...SKIP] }) };
+if (/[?&]debug\b/.test(location.search)) window.__paw = { G: () => G, saveG, AUD, marks: () => marks, M: () => M, cursor, state: () => state, sync: () => ({ ...SY, ws: !!SY.ws, skip: [...SKIP] }), pos: () => [AUD.currentTime, Date.now() + SY.off, AUD.playbackRate] };
 route();
 }

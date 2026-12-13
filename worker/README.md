@@ -34,7 +34,7 @@ open 'http://localhost:8000/?sync=http://127.0.0.1:8787'
 
 ## Protocol
 
-- `POST /room` → `{room, token}`; WebSocket `/room/<code>` (follower) or `/room/<code>?lead=<token>` (leader).
+- `POST /room` → `{room, token}` (room: a 4-digit code not used by any open room); WebSocket `/room/<code>` (follower) or `/room/<code>?lead=<token>` (leader).
 - Leader sends `{t:'st', pid, seq?, skip, counts, rate, st: idle|play|pause|sit|done, si, n, off, cue, at}` on every change
   and every 20 s; `{t:'end'}` ends the room. Anyone may send `{t:'time', c}` (answered with the server clock) or `ping`.
 - Server sends the last state on join, then each new one; `{t:'n', n}` (follower count) to the leader; `{t:'end'}`.

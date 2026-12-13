@@ -3,12 +3,11 @@
 // timestamps and the last player state, and is deleted when it ends, after 10 idle minutes, or after 3 hours.
 import { DurableObject } from 'cloudflare:workers';
 
-const ALPH = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; // no 0/O, 1/I: easy to read aloud and type
-const CODE = /^[A-HJ-NP-Z2-9]{6}$/;
+const CODE = /^\d{4}$/; // 4-digit room code: easy to read aloud and type
 const MAX_PEERS = 30, IDLE_MS = 10 * 60e3, MAX_MS = 3 * 3600e3, MAX_MSG = 8192, MSG_WIN = 10e3, MSG_MAX = 40;
 
 const rand = n => { const b = crypto.getRandomValues(new Uint8Array(n)); return b };
-const newCode = () => [...rand(6)].map(x => ALPH[x & 31]).join('');
+const newCode = () => { for (;;) { const x = new Uint16Array(rand(2).buffer)[0]; if (x < 60000) return String(x % 10000).padStart(4, '0') } }; // unbiased 0000–9999
 const hex = b => [...new Uint8Array(b)].map(x => x.toString(16).padStart(2, '0')).join('');
 const sha = async s => hex(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(s)));
 
@@ -25,13 +24,13 @@ export default {
 
     if (url.pathname === '/room' && req.method === 'POST') {
       if (env.CREATE_LIMIT && !(await env.CREATE_LIMIT.limit({ key: ip })).success) return json({ error: 'busy' }, 429);
-      for (let i = 0; i < 5; i++) {
+      for (let i = 0; i < 40; i++) { // a code in use (an open room) is never handed out twice: try another
         const room = newCode(), token = await env.ROOMS.get(env.ROOMS.idFromName(room)).create();
         if (token) return json({ room, token });
       }
       return json({ error: 'busy' }, 503);
     }
-    const m = url.pathname.match(/^\/room\/([A-Z0-9]{6})$/);
+    const m = url.pathname.match(/^\/room\/(\d{4})$/);
     if (m && req.headers.get('Upgrade') === 'websocket') {
       if (!CODE.test(m[1])) return json({ error: 'no room' }, 404);
       if (env.JOIN_LIMIT && !(await env.JOIN_LIMIT.limit({ key: ip })).success) return json({ error: 'busy' }, 429);
