@@ -1,9 +1,15 @@
-// Offline cache: app shell + every practice's data. The version lives in version.js: bump it when files change.
+// Offline cache. Two parts:
+// - the app shell (html, js, json, manifests) in a cache per version ('v' + APP_VERSION, from version.js: bump it
+//   on every release); small, downloaded again on each update.
+// - large files (audio, images, sounds, icons) listed in assets.json with a content hash, in the 'media' cache,
+//   which survives updates: a file is downloaded again only when its hash changes. Entries are keyed
+//   '<path>?h=<hash>', so a running old version keeps its files until the new one takes over.
 importScripts('version.js');
-const VERSION = 'v' + self.APP_VERSION;
-const SHELL = ['./', 'index.html', 'version.js', 'app.js', 'counter.js', 'manifest.webmanifest', 'practices.json', 'rituals.json', 'notes.json', 'img/thangka.json', 't2s.js', 'lib/tibetan-date.js', 'lib/tib-days.js',
-  'icons/icon-192.png', 'icons/icon-512.png', 'icons/maskable-512.png', 'icons/apple-touch-icon.png',
-  'sounds/bell1.mp3', 'sounds/bell3.mp3', 'sounds/silence.mp3'];
+const VERSION = 'v' + self.APP_VERSION, MEDIA = 'media', HD = 'hd';
+const SHELL = ['./', 'index.html', 'version.js', 'app.js', 'counter.js', 'manifest.webmanifest', 'practices.json', 'rituals.json', 'notes.json', 'img/thangka.json', 't2s.js', 'lib/tibetan-date.js', 'lib/tib-days.js', 'assets.json'];
+const abs = p => new URL(p, self.registration.scope).href;
+const mkey = (p, h) => abs(p + '?h=' + h);
+const hex = async buf => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 12);
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     // auto-update off (set on the 說明 page): keep the installed version unless the user asked for this check
@@ -16,24 +22,52 @@ self.addEventListener('install', e => {
     const c = await caches.open(VERSION);
     const fresh = u => new Request(u, { cache: 'reload' });
     await c.addAll(SHELL.map(fresh));
-    const list = await (await fetch(fresh('practices.json'))).json();
-    for (const p of list) await c.addAll(p.files.map(f => fresh(`data/${p.id}/${f}`)));
-    const art = await (await fetch(fresh('img/thangka.json'))).json();
-    await c.addAll(Object.keys(art).flatMap(k => [`img/thangka/${k}-h.jpg`, `img/thangka/${k}.jpg`]).map(fresh));
+    const assets = await (await c.match('assets.json')).json();
+    const list = await (await c.match('practices.json')).json();
+    // practice files with no hash (manifests, or audio added without rerunning tools/build_assets.py) go in the shell
+    const loose = list.flatMap(p => p.files.map(f => `data/${p.id}/${f}`)).filter(f => !assets[f]);
+    await c.addAll(loose.map(fresh));
+    // large files: fetch only those whose hash is new. One cached under an older version's plain name
+    // (before this cache existed) is reused when its content hash matches.
+    const m = await caches.open(MEDIA), todo = [];
+    for (const [p, h] of Object.entries(assets)) if (!await m.match(mkey(p, h))) todo.push([p, h]);
+    const old = (await caches.keys()).filter(k => /^v\d/.test(k) && k !== VERSION);
+    let i = 0;
+    const work = async () => {
+      while (i < todo.length) {
+        const [p, h] = todo[i++];
+        for (const k of old) {
+          const r = await (await caches.open(k)).match(abs(p), { ignoreSearch: true });
+          if (r && r.status === 200) { const b = await r.arrayBuffer(); if (await hex(b) === h) { await m.put(mkey(p, h), new Response(b, { headers: r.headers })); break } }
+        }
+        if (await m.match(mkey(p, h))) continue;
+        const r = await fetch(fresh(p));
+        if (!r.ok) throw new Error('fetch ' + p);
+        // a CDN edge may still serve the old file for a few minutes: never store it under the new hash
+        const b = await r.arrayBuffer();
+        if (await hex(b) !== h) throw new Error('stale ' + p);
+        await m.put(mkey(p, h), new Response(b, { headers: r.headers }));
+      }
+    };
+    await Promise.all([work(), work(), work(), work()]);
     self.skipWaiting();
   })());
 });
 // HD recordings (manifest "hd") are not precached: they download when a person turns HD on, into their own
 // cache so they survive updates. Their names carry a content hash; ones no current manifest names are dropped.
-const HD = 'hd', isHd = u => /\/data\/[^/]+\/[^/]+\.m4a$/.test(new URL(u).pathname);
+const isHd = u => /\/data\/[^/]+\/[^/]+\.m4a$/.test(new URL(u).pathname);
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== VERSION && k !== 'prefs' && k !== HD) await caches.delete(k);
+    for (const k of await caches.keys()) if (k !== VERSION && k !== 'prefs' && k !== HD && k !== MEDIA) await caches.delete(k);
     try {
-      const c = await caches.open(VERSION), keep = new Set();
+      const c = await caches.open(VERSION);
+      const assets = await (await c.match('assets.json')).json(), want = new Set(Object.entries(assets).map(([p, h]) => mkey(p, h)));
+      const m = await caches.open(MEDIA);
+      for (const r of await m.keys()) if (!want.has(r.url)) await m.delete(r);
+      const keep = new Set();
       for (const p of await (await c.match('practices.json')).json()) {
-        const m = p.files.includes('manifest.json') && await c.match(`data/${p.id}/manifest.json`);
-        if (m) for (const f of Object.values((await m.json()).hd || {})) keep.add(new URL(`data/${p.id}/${f}`, self.registration.scope).href);
+        const mf = p.files.includes('manifest.json') && await c.match(`data/${p.id}/manifest.json`);
+        if (mf) for (const f of Object.values((await mf.json()).hd || {})) keep.add(abs(`data/${p.id}/${f}`));
       }
       const h = await caches.open(HD);
       for (const r of await h.keys()) if (!keep.has(r.url)) await h.delete(r);
@@ -41,17 +75,30 @@ self.addEventListener('activate', e => {
     await self.clients.claim();
   })());
 });
+// this version's hashes, read once from its own cache
+let ASSETS;
+const assetsMap = () => ASSETS || (ASSETS = caches.open(VERSION).then(c => c.match('assets.json')).then(r => r ? r.json() : {}).catch(() => ({})));
 self.addEventListener('fetch', e => {
   if (e.request.method !== 'GET') return;
   const u = new URL(e.request.url);
   if (u.pathname.includes('/demo/')) return; // intro video: never cached offline
   if (u.searchParams.has('fresh')) return; // update check: straight to the network, never cached
   e.respondWith((async () => {
-    const hit = await caches.match(e.request, { ignoreSearch: true });
+    const scope = new URL(self.registration.scope);
+    const rel = u.origin === scope.origin && u.pathname.startsWith(scope.pathname) ? decodeURIComponent(u.pathname.slice(scope.pathname.length)) : null;
+    const h = rel && (await assetsMap())[rel];
+    if (h) {
+      const m = await caches.open(MEDIA), hit = await m.match(mkey(rel, h));
+      if (hit) return hit;
+      const res = await fetch(e.request);
+      if (res.status === 200) { const cp = res.clone(); cp.arrayBuffer().then(async b => { if (await hex(b) === h) await m.put(mkey(rel, h), new Response(b, { headers: cp.headers })) }).catch(() => {}) }
+      return res;
+    }
+    const hit = await (await caches.open(VERSION)).match(e.request, { ignoreSearch: true }) || await (await caches.open(HD)).match(e.request, { ignoreSearch: true });
     if (hit) return hit;
     const res = await fetch(e.request);
-    if (res.ok && new URL(e.request.url).origin === location.origin) {
-      const c = await caches.open(isHd(e.request.url) ? HD : VERSION); c.put(e.request, res.clone());
+    if (res.status === 200 && u.origin === location.origin) {
+      const c = await caches.open(isHd(e.request.url) ? HD : VERSION); c.put(e.request, res.clone()).catch(() => {});
     }
     return res;
   })());
