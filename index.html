@@ -93,7 +93,7 @@ body.full{overflow:hidden}
 .sbox #syncmsg:empty{display:none}
 #syncx{position:absolute;top:6px;right:6px}
 .srow{display:flex;gap:10px;justify-content:center;align-items:center}
-#synccin{font:600 20px var(--serif);letter-spacing:.2em;text-transform:uppercase;width:9em;min-height:46px;border-radius:12px;border:1px solid var(--gold);background:#0f1328;color:var(--ink);padding:0 12px;text-align:center}
+#synccin{font:600 20px var(--serif);letter-spacing:.3em;width:7em;min-height:46px;border-radius:12px;border:1px solid var(--gold);background:#0f1328;color:var(--ink);padding:0 12px;text-align:center}
 .scode{margin:0;font:700 34px/1.2 var(--serif);letter-spacing:.18em;color:var(--gold2)}
 #syncqr{width:200px;height:200px;margin:12px auto 0;background:#fff;border-radius:10px;overflow:hidden}
 #syncqr svg{display:block;width:100%;height:100%}
@@ -463,7 +463,7 @@ li.read .no{text-align:center}
       <li><b>藏曆</b>：顯示今天的藏曆日期、龍王日和節日，點日期看詳細。</li>
       <li><b>計數</b>：點畫面任意處計數一遍，光點一圈下來會排成吉祥圖案（壇城、生命之花、吉祥結、金剛杵、法輪、蓮花、喜旋三角）。一圈可選 21 或 108；「圖案」可選每圈輪替，或固定一種圖案；歸零要連按兩下。</li>
       <li><b>播放</b>：鎖定螢幕後仍會繼續播放，可在鎖定畫面暫停或切換段落。電腦上可用鍵盤：空白鍵暫停／繼續，← → 上一段／下一段。</li>
-      <li id="syncguide"><b>共修</b>：點右上角 <b>共修</b> 圖示 →「帶領共修」，大家掃 QR code、打開分享的連結，或輸入 6 碼共修碼加入。加入的手機會跟著帶領者同步播放：同一個練習或儀軌、同樣的遍數、略過和速度，暫停、跳段、打坐和閱讀也一起。加入時需要網路；只傳送播放狀態，不含個人資料，共修結束（或 3 小時後）就刪除。</li>
+      <li id="syncguide"><b>共修</b>：點右上角 <b>共修</b> 圖示 →「帶領共修」，大家掃 QR code、打開分享的連結，或輸入 4 位數共修碼加入。加入的手機會跟著帶領者同步播放：同一個練習或儀軌、同樣的遍數、略過和速度，暫停、跳段、打坐和閱讀也一起。加入時需要網路；只傳送播放狀態，不含個人資料，共修結束（或 3 小時後）就刪除。</li>
       <li><b>離線與更新</b>：右上角雲朵表示是否已全部下載；有新版本時會出現 ↻，點一下更新。更新不會清除你的設定。在 ⚙ 設定關掉「自動檢查更新」就會停在目前的版本，需要時再按「立即檢查」。</li>
       <li><b>備份與還原</b>（⚙ 設定）：「備份設定」會把常用、我的儀軌、遍數和偏好存成一個小檔案（手機上會打開分享選單，可以存到「檔案」或傳給自己）。「還原備份」讀回這個檔案，並<b>合併</b>到目前的設定：不會刪掉手機上已有的內容。換手機、或從 Safari 搬到主畫面 App 時可以用。檔案只在你手上，不經過任何伺服器。</li>
       <li><b>iPhone</b>：請一律從主畫面的圖示打開。Safari 分頁和主畫面 App 的設定是分開存放的；刪掉主畫面圖示再加回來，設定也會重新開始。</li>
@@ -545,7 +545,7 @@ li.read .no{text-align:center}
   <button class="tb" id="syncx" aria-label="關閉">✕</button>
   <div id="sync0"><h2>共修</h2><button class="main" id="synclead">帶領共修</button>
     <p class="dim">或輸入共修碼加入</p>
-    <div class="srow"><input id="synccin" maxlength="6" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="共修碼" aria-label="共修碼"><button id="syncjoin">加入</button></div></div>
+    <div class="srow"><input id="synccin" maxlength="4" inputmode="numeric" pattern="[0-9]*" autocomplete="off" spellcheck="false" placeholder="共修碼" aria-label="共修碼"><button id="syncjoin">加入</button></div></div>
   <div id="syncL" hidden><h2>帶領共修</h2><p class="scode" id="syncLc"></p><div id="syncqr"></div><p class="dim" id="syncn"></p>
     <div class="srow"><button id="syncshare">分享連結</button><button class="link" id="syncend">結束共修</button></div></div>
   <div id="syncF" hidden><h2>共修中</h2><p class="scode" id="syncFc"></p><p class="dim" id="syncFs"></p><button class="link" id="syncleave">離開共修</button></div>
