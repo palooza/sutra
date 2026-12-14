@@ -403,9 +403,9 @@ const phrases = l => l.match(/[，。、！？；：」）]+\s*|\s+|[^，。、�
 const toks = l => l.match(/\{[a-z]+\}|[A-Za-z]+|[\s\S]/gu) || [];
 const syl = w => /^\{[a-z]+\}$/.test(w) ? `<u class="syl" style="--g:url(img/syl/${w.slice(1, -1)}.png)" role="img" aria-label="${w.slice(1, -1)}"></u>` : '';
 const tokHtml = (l, cell) => toks(l).map(w => syl(w) || cell(w)).join('');
-// a line written {fig:name} in a text is a diagram, img/viz/name.svg (tools/build_viz.py)
-const fig = l => { const m = /^\{fig:([\w-]+)\}$/.exec(l.trim()); return m ? `<figure class="viz"><img src="img/viz/${m[1]}.svg" alt=""></figure>` : '' };
-const vhtml = (l, cell) => phrases(l).map(p => `<em class="vp">${tokHtml(p, cell)}</em>`).join('');
+// a line written {fig:name} in a text is a visualization diagram, img/viz/name.jpg: a small picture, tap to enlarge
+const fig = l => { const m = /^\{fig:([\w-]+)\}$/.exec(l.trim()); return m ? `<button class="viz" data-viz="${m[1]}" aria-label="放大觀想示意圖"><img src="img/viz/${m[1]}.jpg" alt="觀想示意圖" loading="lazy"></button>` : '' };
+const vhtml = (l, cell) => phrases(l).map(p => `<em class="vp">${tokHtml(p, cell)}</em>`).join('<wbr>'); // <wbr>: a line may wrap between phrases, never inside one
 // split words into the fewest lines of about max characters each, as even as possible (a Latin syllable counts as one)
 function wgroups(w, max) {
   const n = w.map(x => (x.match(/[A-Za-z]+|\S/gu) || []).length), tot = n.reduce((a, b) => a + b, 0), k = Math.min(w.length, Math.ceil(tot / max));
@@ -555,6 +555,7 @@ function outline() {
     if (itemOff && s.group) return;
     if (seq && s.group && !OPEN.has(String(s.gi))) return; // folded
     const own = s.group ? s.id : s.gi, off = seq && SKIP.has(String(own)), cls = [s.group && 'in', off && 'skip'].filter(Boolean).join(' ');
+    if (s.kind === 'read' && M.text) { h += `<li data-i="${i}"><span class="row">${pl(i, s.label)}<span class="nm">${esc(s.label)}${s.count > 1 ? `<small>× ${s.count}</small>` : ''}</span></span></li>`; return }
     if (s.kind === 'read') { h += `<li class="read grp${s.group ? ' in' : ''}${off ? ' skip' : ''}"><span class="row"><span class="no">📖</span><span class="nm">${esc(s.label)}${off ? sk : '<small>閱讀・播放到這裡會暫停</small>'}</span>${off ? '' : `<button class="openread" data-read="${i}">開啟閱讀</button>`}</span>${skb(own, s.label)}</li>`; return }
     if (off) { h += `<li data-i="${i}" class="${cls}"><span class="row"><span></span><span class="nm">${esc(s.label)}${sk}</span></span>${skb(own, s.label)}</li>`; return }
     if (s.kind === 'sit') { const m = countOf(s);
@@ -580,7 +581,7 @@ function toggleSkip(gi) {
   M.order = M.sections.map((s, i) => i).filter(i => playable(i));
   outline(); if (state === 'idle') idleView(); countsChanged();
 }
-const playable = i => M.sections[i] && M.sections[i].kind !== 'text' && M.sections[i].kind !== 'read' && !skipped(M.sections[i]); // includes 打坐 (sit)
+const playable = i => M.sections[i] && M.sections[i].kind !== 'text' && (M.sections[i].kind !== 'read' || !!M.text) && !skipped(M.sections[i]); // includes 打坐 (sit); a text practice's steps
 const fwd = i => { for (; i < M.sections.length; i++) if (playable(i)) return i; return -1 };
 const back = i => { for (; i >= 0; i--) if (playable(i)) return i; return -1 };
 function buildRuns(start) {
@@ -767,15 +768,16 @@ async function showCue(m) {
   cue = m; RDON = true; const s = M.sections[m.si], card = $('cap').closest('.card');
   cancelAnimationFrame(raf); $('readcue').hidden = true;
   card.classList.add('rdg'); $('win').hidden = false; $('art').hidden = true; card.classList.remove('split');
-  $('sec').textContent = '📖 ' + s.label; $('rec').textContent = ''; $('bar').style.width = '0';
+  $('sec').textContent = M.text ? s.label : '📖 ' + s.label; $('rec').textContent = M.text && s.count > 1 ? `× ${s.count}` : ''; $('bar').style.width = '0';
   const cap = $('cap'); cap.classList.remove('still'); cap.style.transform = 'none'; cap.innerHTML = ''; lastKey = '';
   let secs = s.notes ? [{ label: '', text: s.text, kind: 'note' }] : null;
   if (!secs) try { secs = await readSecs(s.pid) } catch (e) { secs = [{ label: '', text: s.text || '' }] }
   if (cue !== m || !RDON) return;
   const one = secs.length === 1 && (!secs[0].label || secs[0].label === s.label);
-  cap.innerHTML = secs.map((x, k) => `<div class="rds">${one && !(x.count > 1) ? '' : `<h4>${esc(x.label || s.label)}${x.count > 1 ? ` <small>× ${x.count}</small>` : ''}</h4>`}${x.text.split('\n').filter(l => l.trim()).map(l => fig(l) || (isVerse(x.kind, l) ? `<p class="v">${vhtml(l, esc)}</p>` : `<p>${tokHtml(l, esc)}</p>`)).join('')}${x.count > 1 ? `<button class="tally" data-rt="${k}" data-n="${x.count}">計數 <span>0</span> / ${x.count}</button>` : ''}</div>`).join('')
-    + `<div class="rdend"><button class="main" id="rdgo">▶ 繼續播放</button>${s.notes ? '' : '<button class="link" id="rdopen">引導閱讀 ›</button>'}</div>`;
-  $('win').scrollTop = 0;
+  const head = x => one && !(x.count > 1 && !M.text) ? '' : null;
+  cap.innerHTML = secs.map((x, k) => `<div class="rds">${head(x) ?? `<h4>${esc(x.label || s.label)}${x.count > 1 ? ` <small>× ${x.count}</small>` : ''}</h4>`}${x.text.split('\n').filter(l => l.trim()).map(l => fig(l) || (isVerse(x.kind, l) ? `<p class="v">${vhtml(l, esc)}</p>` : `<p>${tokHtml(l, esc)}</p>`)).join('')}${x.count > 1 ? `<button class="tally" data-rt="${k}" data-n="${x.count}">計數 <span>0</span> / ${x.count}</button>` : ''}</div>`).join('')
+    + `<div class="rdend"><button class="main" id="rdgo">${!M.text ? '▶ 繼續播放' : fwd(m.si + 1) < 0 ? '✓ 圓滿' : '▶ 下一段'}</button>${s.notes ? '' : '<button class="link" id="rdopen">引導閱讀 ›</button>'}</div>`;
+  $('win').scrollTop = 0; fitV(cap);
 }
 function exitRead() {
   if (!RDON) return; RDON = false;
@@ -897,16 +899,17 @@ const hasAudio = () => !!M && (!Object.keys(M.files).length || !!Object.keys(buf
 function setBtns() {
   const ready = (state === 'sit' || hasAudio()) && !prepping;
   $('go').disabled = !ready;
-  $('go').innerHTML = !ready ? $('go').innerHTML : state === 'sit' ? '■ 結束打坐' : state === 'play' ? '❚❚ 暫停' : state === 'pause' ? '▶ 繼續' : '▶ 開始';
+  $('go').innerHTML = !ready ? $('go').innerHTML : M && M.text && RDON && cue ? (textLast() ? '✓ 圓滿' : '▶ 下一段') : state === 'sit' ? '■ 結束打坐' : state === 'play' ? '❚❚ 暫停' : state === 'pause' ? '▶ 繼續' : '▶ 開始';
   $('stop').disabled = state === 'idle'; $('prev').disabled = !ready; $('next').disabled = !ready;
   $('win').classList.toggle('tap', state === 'play' || state === 'pause'); $('cap').closest('.card').classList.toggle('paused', state === 'pause');
 }
 function finish(user) {
   const m = !user && marks.find(m => !m.done && m.t >= tEnd - 0.1); // the ritual ends with a reading step
   if (m) { m.done = true; if (m.sit) return startSit(m.si); stopAll(); state = 'idle'; setBtns(); showCue(m); return }
-  $('readcue').hidden = true; stopAll(); state = 'idle'; setBtns(); $('sec').textContent = '圓滿'; $('rec').textContent = ''; $('bar').style.width = '100%'; $('cnt').textContent = '圓滿'; $('of').textContent = lastSit != null ? `已坐 ${fmt(lastSit)}` : ''; beads(1, 1); markCur(-1); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none' }
+  $('readcue').hidden = true; exitRead(); stopAll(); state = 'idle'; setBtns(); $('sec').textContent = '圓滿'; $('rec').textContent = ''; $('bar').style.width = '100%'; $('cnt').textContent = '圓滿'; $('of').textContent = lastSit != null ? `已坐 ${fmt(lastSit)}` : ''; beads(1, 1); markCur(-1); if ('mediaSession' in navigator) navigator.mediaSession.playbackState = 'none' }
 function curSection() { return state === 'idle' || !tl.length ? -1 : (cursor() || tl[0]) }
 async function playFrom(si, offset) {
+  if (M && M.text) return textStep(si);
   if (!hasAudio()) return;
   $('readcue').hidden = true; exitRead();
   // unlock the audio element inside the tap (iOS), before anything async
@@ -947,8 +950,19 @@ async function playFrom(si, offset) {
     for (const [k, f] of Object.entries(h)) { try { navigator.mediaSession.setActionHandler(k, f) } catch (e) {} }
   }
 }
+// a text-only practice in the caption card: one section per step, ▶ / ⏭ go on, ⏮ goes back
+function textStep(si) {
+  si = fwd(Math.max(0, si)); if (si < 0) return finish(true);
+  stopAll(); state = 'idle'; exitRead();
+  const pos = M.order.indexOf(si) + 1;
+  showCue({ si, done: true }); markCur(si);
+  $('cnt').textContent = pos; $('of').textContent = `/ ${M.order.length} 段`; beads(pos, M.order.length);
+  setBtns();
+}
+const textLast = () => !!(cue && fwd(cue.si + 1) < 0);
 async function go() {
   if (state === 'sit') return endSit();
+  if (M && M.text) { const r = resumeSi; resumeSi = -1; return RDON && cue ? (textLast() ? finish(true) : textStep(cue.si + 1)) : textStep(r >= 0 ? r : M.order[0] ?? 0) }
   if (state === 'idle') { const r = resumeSi; resumeSi = -1; if (r < 0) lastSit = null; return playFrom(r >= 0 ? r : M.order[0] ?? 0) }
   if (state === 'play') {
     state = 'pause';
@@ -978,6 +992,7 @@ function countsChanged() {
   clearTimeout(replanT); replanT = setTimeout(replan, 700);
 }
 function prev() {
+  if (M && M.text) { if (!(RDON && cue)) return textStep(0); const p = back(cue.si - 1); return textStep(p < 0 ? cue.si : p) }
   if (state === 'sit') { const p = back(S.si - 1); return p >= 0 ? playFrom(p) : startSit(S.si) }
   const c = curSection();
   if (c === -1) return playFrom(0);
@@ -986,6 +1001,7 @@ function prev() {
   playFrom(now() - first.at < 3 ? Math.max(0, back(c.si - 1)) : c.si);
 }
 function next() {
+  if (M && M.text) return RDON && cue ? (textLast() ? finish(true) : textStep(cue.si + 1)) : textStep(M.order[1] ?? 0);
   if (state === 'sit') return endSit();
   const c = curSection();
   if (c === -1) return playFrom(M.order[1] ?? 0);
@@ -1014,20 +1030,21 @@ async function fetchBuf(url, tag = '') {
 async function practiceManifest(id, k, hd) { // k: ritual item key (prefixes ids so two items never clash); hd: use the HD recordings
   const m = await (await fetch(`data/${id}/manifest.json`)).json(), files = {};
   m.hasHd = !!m.hd;
-  for (const [fk, f] of Object.entries(m.files)) files[(k ? k + ':' : '') + fk] = `data/${id}/${hd && m.hd && m.hd[fk] || f}`;
-  m.sections = readBlocks(m.sections, id);
+  for (const [fk, f] of Object.entries(m.files || {})) files[(k ? k + ':' : '') + fk] = `data/${id}/${hd && m.hd && m.hd[fk] || f}`;
+  m.sections = readBlocks(m.sections, id, !k && m.kind === 'text');
   m.sections = m.sections.map(s => k ? { ...s, id: k + '/' + s.id, file: s.file && k + ':' + s.file, group: m.title, gi: k, pid: s.pid || id } : { ...s, pid: s.pid || id });
   m.files = files; return m;
 }
 // A practice can be only partly recorded: sections with no "file" are text only. Each run of them becomes one
 // reading step ("<id>~<first>-<last>"): playback pauses there and the reader opens just those sections.
-function readBlocks(secs, id) {
+// A text-only practice opened on its own (each) gets one step per section, read one by one in the caption card.
+function readBlocks(secs, id, each) {
   const out = [];
   secs.forEach((s, i) => {
     if (s.file || s.kind === 'sit') { out.push(s); return }
     const b = out[out.length - 1];
-    if (b && b.kind === 'read' && b.b === i - 1) { b.b = i; b.pid = `${id}~${b.a}-${i}`; if (!b.label.split('・').includes(s.label)) b.label += '・' + s.label; b.notes = b.notes && s.kind === 'note'; b.text += '\n' + s.text; return }
-    out.push({ id: 'r' + i, kind: 'read', label: s.label, a: i, b: i, pid: `${id}~${i}-${i}`, notes: s.kind === 'note', text: s.text });
+    if (!each && b && b.kind === 'read' && b.b === i - 1) { b.b = i; b.pid = `${id}~${b.a}-${i}`; if (!b.label.split('・').includes(s.label)) b.label += '・' + s.label; b.notes = b.notes && s.kind === 'note'; b.text += '\n' + s.text; return }
+    out.push({ id: 'r' + i, kind: 'read', label: s.label, a: i, b: i, pid: `${id}~${i}-${i}`, notes: s.kind === 'note', text: s.text, count: s.count });
   });
   return out;
 }
@@ -1076,7 +1093,7 @@ async function player(id) {
   const isSeq = id.startsWith('seq:');
   if (isSeq) await loadList(); else loadList().catch(() => {});
   const hd = useHd(id);
-  M = isSeq ? await seqManifest(id.slice(4), hd) : await practiceManifest(id, '', hd); M.hd = hd;
+  M = isSeq ? await seqManifest(id.slice(4), hd) : await practiceManifest(id, '', hd); M.hd = hd; M.text = !isSeq && M.kind === 'text';
   loadSkip(); curSi = -1; try { OPEN = new Set(JSON.parse(sessionStorage.getItem('paw:skip:open:' + PID) || '[]')) } catch (e) { OPEN = new Set() }
   M.order = M.sections.map((s, i) => i).filter(i => playable(i));
   pruneToManifest();
@@ -1188,7 +1205,7 @@ function page(id) {
 }
 async function openPractice(id) {
   if (id === 'about' || id === 'settings') return page(id);
-  if (!id.startsWith('seq:')) { await loadList(); const p = LIST.find(x => x.id === id); if (id.includes('~') || (p && p.kind === 'text')) return reader(id) }
+  if (!id.startsWith('seq:')) { await loadList(); const p = LIST.find(x => x.id === id); if (id.includes('~')) return reader(id) }
   return player(id);
 }
 // ---------- reading practices (text only): guided reading + chant counter ----------
@@ -1404,6 +1421,10 @@ $('artpick').onclick = async () => {
 $('pick').onclick = e => { const b = e.target.closest('[data-k]'); if (b) { G.sitImg = b.dataset.k; saveG(); if (artPid === SITART) setArt(SITART) } $('pick').hidden = true };
 $('rart').onclick = () => zoom(imgOf(R.id));
 $('zoom').onclick = e => { if (!e.target.closest('a')) $('zoom').hidden = true };
+document.addEventListener('click', e => {
+  const b = e.target.closest('.viz'); if (!b) return; e.stopPropagation();
+  $('zimg').src = `img/viz/${b.dataset.viz}.jpg`; $('zcap').textContent = ''; $('ztitle').hidden = true; $('zcred').textContent = ''; $('zlink').hidden = true; $('zoom').hidden = false;
+}, true);
 addEventListener('keydown', e => { if (e.key !== 'Escape') return; if (!$('pick').hidden) $('pick').hidden = true; else if (!$('zoom').hidden) $('zoom').hidden = true; else setFull(false) });
 // speed: ‹ › step by 0.05 (as YouTube's custom speed) from 0.5 to 2; the middle resets to 常速.
 // The audio element changes at once; live mode restarts the section at the new speed once the taps settle.
@@ -1631,6 +1652,7 @@ const tlAt = (list, d) => { const e = list.find(x => x.si === d.si && (x.n || 0)
 async function follow(d) {
   if (d.cue >= 0) { // the leader is on a reading step: show it here too
     if (RDON && cue && cue.si === d.cue) return;
+    if (M.text) return textStep(d.cue);
     if (state === 'play') await go();
     if (state === 'sit') { clearSit(); state = 'idle' }
     const m = marks.find(x => x.si === d.cue) || { si: d.cue, t: tEnd };
