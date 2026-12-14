@@ -447,9 +447,20 @@ function fitV(root) {
     rg.selectNodeContents(l);
     return { l, av: l.clientWidth - pad - 2, w: rg.getBoundingClientRect().width, fs: parseFloat(cs.fontSize), p: Math.max(0, ...[...l.querySelectorAll('.vp')].map(e => e.getBoundingClientRect().width)) };
   });
-  for (const { l, av, w, fs, p } of m) {
-    l.classList.remove('nw'); if (av <= 0 || w <= av) continue;
-    const lo = Math.min(1, 15 / fs), s = av / w >= lo ? av / w : p > av ? Math.max(lo, av / p) : 1;
+  for (const x of m) {
+    const { av, w, fs, p } = x; x.l.classList.remove('nw'); x.s = 1; x.br = false;
+    if (av <= 0 || w <= av) continue;
+    const lo = Math.min(1, 15 / fs); x.s = av / w >= lo ? av / w : p > av ? Math.max(lo, av / p) : 1; x.br = w * x.s > av;
+  }
+  // In the reader (one <p> per source line) the lines of a passage share one size: if any of them must wrap,
+  // all stay full size (a phrase too long for the width wraps freely); otherwise all take the smallest size among them.
+  const grp = new Map();
+  for (const x of m) if (x.l.tagName === 'P') { const g = grp.get(x.l.parentNode) || []; g.push(x); grp.set(x.l.parentNode, g) }
+  for (const g of grp.values()) {
+    if (g.some(x => x.br || x.p > x.av)) { for (const x of g) x.s = 1 }
+    else { const s = Math.min(...g.map(x => x.s)); for (const x of g) x.s = s }
+  }
+  for (const { l, av, p, s } of m) {
     if (s < 1) l.style.setProperty('--fs', (Math.floor(s * 990) / 1000).toFixed(3));
     if (p * s > av) l.classList.add('wrap');
   }
