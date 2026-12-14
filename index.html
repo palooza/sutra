@@ -331,6 +331,7 @@ li.ei{border-bottom:1px solid var(--line);padding:4px 0}
 .rl.v{font-size:calc(var(--fs,1)*clamp(19px,3.4vw,23px))}
 .rl i{display:inline-block;width:.45em}
 u.syl{display:inline-block;width:1.2em;height:1.6em;margin:0 .1em;vertical-align:-.45em;background:currentColor;-webkit-mask:var(--g) center/contain no-repeat;mask:var(--g) center/contain no-repeat}
+.vizd{margin:10px 0 14px}.vizd>summary{display:inline-flex;align-items:center;gap:6px;cursor:pointer;list-style:none;font-size:15px;color:inherit;opacity:.75;padding:6px 12px;border:1px solid currentColor;border-radius:999px}.vizd>summary::-webkit-details-marker{display:none}.vizd>summary::before{content:"▸";transition:transform .2s}.vizd[open]>summary::before{transform:rotate(90deg)}
 .viz{display:block;width:min(64%,240px);min-height:0;margin:14px auto 16px;padding:0;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:none;cursor:zoom-in}.viz img{display:block;width:100%;height:auto}
 .rl b{font-weight:500;color:#f3eee270}
 .guide .rl span.d{color:#ffd57a}
@@ -502,7 +503,7 @@ li.read .no{text-align:center}
   </section>
 
   <section id="reader" hidden>
-    <div class="ph"><button class="rart" id="rart" hidden aria-label="看佛像" data-tip="看佛像"></button><h1 id="rtitle"></h1><button class="star" id="rstar" aria-pressed="false" aria-label="加入常用" data-tip="加入常用">☆</button></div>
+    <div class="ph"><button class="rart" id="rart" hidden aria-label="看佛像" data-tip="看佛像"></button><h1 id="rtitle"></h1><button class="pedit" id="rview" hidden data-tip="用字幕畫面逐段念誦">字幕畫面</button><button class="star" id="rstar" aria-pressed="false" aria-label="加入常用" data-tip="加入常用">☆</button></div>
     <p class="sub" id="rsub"></p>
     <div class="rbar">
       <span class="seg" id="rmode"><button data-m="guide" aria-pressed="true">引導閱讀</button><button data-m="plain" aria-pressed="false">自行閱讀</button></span>
@@ -528,7 +529,7 @@ li.read .no{text-align:center}
   </section>
 
   <section id="player" hidden>
-    <div class="ph"><h1 id="ptitle"></h1><button class="pedit" id="pedit" hidden data-tip="編輯這個儀軌">編輯</button><button class="star" id="pstar" aria-pressed="false" aria-label="加入常用" data-tip="加入常用">☆</button></div>
+    <div class="ph"><h1 id="ptitle"></h1><button class="pedit" id="pedit" hidden data-tip="編輯這個儀軌">編輯</button><button class="pedit" id="pview" hidden data-tip="看全文，自行瀏覽">全文閱讀</button><button class="star" id="pstar" aria-pressed="false" aria-label="加入常用" data-tip="加入常用">☆</button></div>
     <p class="sub" id="psub"></p>
     <div class="stage">
       <div class="ring" aria-live="polite">
