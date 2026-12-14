@@ -32,7 +32,7 @@ Phones need HTTPS (GitHub Pages) to install the app and use it offline. Add `?de
 | `lib/tib-days.js` | Special days: 修持日, 薈供日, festivals, 龍王食子 宜／不宜 tables. |
 | `tools/build_t2s.py` | Rebuilds `t2s.js`. |
 | `tools/build_reading.py` | Builds text-only practices from the `texts/` folder. |
-| `tools/level_audio.py` | Reports the loudness of every recorded section; `--apply` raises quiet sections (祈請, 開示) to -24 LUFS and brings HD files to the MP3's levels, re-encoding both. Run it after adding a recording. |
+| `tools/level_audio.py` | Reports the loudness of every recorded section. Given `data/<id>/audio.mp3=<source.wav>@<start s>`, rebuilds that recording from the original WAV with quiet sections (祈請, 開示) raised to -24 LUFS and HD at the same levels, encoded once. Never level from the MP3 or HD file: a second compression after a 10-20 dB boost sounds rough. |
 | `tools/align/` | Caption alignment toolkit: forced alignment of the known text on letter posteriors (sung, spoken, fast), and a repetition finder for mantras. See [tools/align/README.md](tools/align/README.md). |
 | `img/thangka/<key>.jpg`, `<key>-h.jpg` | Deity images: full (trimmed, ≤ 1100 px) shown in the player's 佛像 view, and 160 px head crop for the round practice icon. A practice picks one with `img` in `practices.json`. Precached. |
 | `img/thangka.json` | Title, credit and source URL per image (shown when the image is enlarged). Generated. |
@@ -106,8 +106,8 @@ Per recording:
 2. Transcribe prayers with faster-whisper large-v3 (no initial prompt), then match to the reference text by pinyin to place each character. Whisper hallucinates on mantras, so mantra captions come from the known text plus onset detection.
 3. Find chant repetitions by MFCC/chroma autocorrelation and template matching (`pipeline/common.py`, `make_<id>.py`); re-cut long chant blocks with DTW against a median repetition (`pipeline/realign.py`). If a melody alternates over two repetitions, the period finder can lock onto two reps: check the autocorrelation at half the period. A second check that does not depend on the melody: count syllable nuclei (energy peaks) per repetition and compare with the number of syllables in the text; about twice as many means each cut holds two repetitions (金剛薩埵心咒 and the short 六字大明咒 were cut one per breath, but the teacher recites twice per breath).
 4. Write `data/<id>/manifest.json`, add the practice to `practices.json`, run `tools/build_t2s.py`, bump `version.js`.
-5. Run `python3 tools/level_audio.py --apply`, then `python3 tools/build_assets.py`.
+5. Run `python3 tools/level_audio.py`; for each recording it marks as needing leveling, run it again with `data/<id>/audio.mp3=<source.wav>@<start s>`. Then `python3 tools/build_assets.py`.
 
-A recording that is too fast is slowed in the file itself, never with a per-practice speed (the speed setting is one value for the whole app, rituals and 共修): stretch it with the pitch kept (`rubberband -3 --time 1/<speed>`) from the HD file, encode MP3 and HD again, and multiply every time in the manifests that use it (`dur`, `start`, `end`, `cuts`, `timing`, `loopStart`) by 1/<speed>. 煨桑 (and 四無量心, which reuses its file) is at 0.85× of the original.
+A recording that is too fast is slowed in the file itself, never with a per-practice speed (the speed setting is one value for the whole app, rituals and 共修): stretch it with the pitch kept (`rubberband -3 --time 1/<speed>`) from the original WAV, after leveling, encode MP3 and HD again, and multiply every time in the manifests that use it (`dur`, `start`, `end`, `cuts`, `timing`, `loopStart`) by 1/<speed>. 煨桑 (and 四無量心, which reuses its file) is at 0.85× of the original.
 
 Texts use Traditional Chinese. Rare mantra characters are replaced with common characters or short Latin syllables (e.g. 唵 → 嗡, svaha → 梭哈, RA → ra).
