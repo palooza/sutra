@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Write assets.json: a content hash for every large static file (audio, images, sounds, icons).
+"""Write assets.json: a content hash for every large static file (audio, images, diagrams, sounds, icons).
 
 The service worker keeps these files in a 'media' cache that survives app updates and downloads a file
 again only when its hash here changes. Run after adding or changing any of them:
@@ -11,7 +11,7 @@ CI (.github/workflows/assets.yml) fails when assets.json is out of date.
 import hashlib, json, pathlib, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-GLOBS = ['data/*/*.mp3', 'img/thangka/*.jpg', 'img/syl/*.png', 'sounds/*.mp3', 'icons/*.png']
+GLOBS = ['data/*/*.mp3', 'img/thangka/*.jpg', 'img/syl/*.png', 'img/viz/*.jpg', 'sounds/*.mp3', 'icons/*.png']
 
 
 def build():
