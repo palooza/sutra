@@ -723,7 +723,7 @@ function frame() {
     $('sec').textContent = s.group ? `${s.group}・${s.label}` : s.label;
     markCur(cur.si);
     if (s.kind === 'chant' && !s.free) {
-      $('rec').textContent = `錄音第 ${cur.rec + 1} 遍${cur.rec === s.cuts.length - 1 && s.cuts.length > 1 ? '（結尾）' : ''}`;
+      $('rec').textContent = `${cur.n} / ${cur.N}`;
       $('cnt').textContent = cur.n; $('of').textContent = `/ ${cur.N} 遍`;
       beads(cur.n, cur.N);
       paint(s, cur.T, tb, cur.to, s.id + ':' + cur.n);
