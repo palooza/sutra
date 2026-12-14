@@ -1,14 +1,18 @@
 #!/usr/bin/env python3
 """Even out loudness between the sections of each recording (quiet 祈請 / 開示 next to loud chants).
 
-    python3 tools/level_audio.py            # report: integrated loudness (LUFS) of every section, MP3 and HD
-    python3 tools/level_audio.py --apply    # rewrite the recordings that need it, then run tools/build_assets.py
+    python3 tools/level_audio.py                                  # report: loudness (LUFS) of every section, MP3 and HD
+    python3 tools/level_audio.py data/<id>/audio.mp3=<source.wav>[@<start s>]   # rebuild that recording, leveled
 
-Rule: a section quieter than -28.5 LUFS in the MP3 is raised to -24 LUFS; every other section keeps its MP3
+Rule: a section quieter than -28.5 LUFS in the MP3 is raised to -24 LUFS; every other section keeps its
 level, and the HD file is brought to the same levels. The gain changes at the quietest moment near each section
-boundary (0.3 s ramp), and a look-ahead limiter keeps peaks under -1 dBFS. The HD file is the source: the
-result is encoded again as MP3 64 kb/s and AAC 160 kb/s (new <stem>.<sha1[:8]>.m4a, renamed in every manifest
-that uses it). Lengths and timings do not change.
+boundary (0.3 s ramp), and a look-ahead limiter keeps peaks under -1 dBFS.
+
+Always level from the original lossless recording (GarageBand WAV, mono mix), never from the MP3 or HD file:
+boosting an already compressed file by 10-20 dB and compressing it again makes speech sound rough. The span
+cut from the source starts at <start s> and is as long as the current MP3; the result is encoded once as MP3
+64 kb/s and AAC 160 kb/s (new <stem>.<sha1[:8]>.m4a, renamed in every manifest that uses it). Lengths and
+timings do not change. Then run tools/build_assets.py.
 
 Needs ffmpeg and: pip install numpy scipy pyloudnorm soundfile
 """
@@ -74,21 +78,24 @@ def limit(y):
     return y * np.interp(np.arange(len(y)) / HOP, np.arange(nb), r)
 
 
-def main(apply):
+def main(jobs):
     for a, r in recordings().items():
         secs = sorted(r['secs'].items())
         xs, xh = decode(a), decode(r['hd'])
-        rows, gains, change = [], [], False
+        rows, targets, change = [], [], False
         for (s, e), label in secs:
             ls, lh = lufs(xs, s, e), lufs(xh, s, e)
-            t = TARGET if ls < QUIET else ls
-            gains.append(t - lh)
+            t = TARGET if ls < QUIET else lh  # HD is the closer copy of the source (MP3 reads ~0.4 dB low)
+            targets.append(t)
             change |= ls < QUIET or abs(t - lh) > 1.0
             rows.append(f'   {label:36} MP3 {ls:6.1f}  HD {lh:6.1f}' + (f'  -> {t:6.1f}' if abs(t - lh) > 1.0 else ''))
         print(os.path.relpath(a, ROOT) + ('  (needs leveling)' if change else ''), *rows, sep='\n')
-        if not (apply and change):
+        if a not in jobs:
             continue
-        y = limit(xh * gain_curve(xh, [s for (s, _), _ in secs[1:]], gains))
+        src, start = jobs[a]
+        x = decode(src)[int(round(start * SR)):][:len(xs)]
+        gains = [t - lufs(x, s, e) for ((s, e), _), t in zip(secs, targets)]
+        y = limit(x * gain_curve(x, [s for (s, _), _ in secs[1:]], gains))
         with tempfile.TemporaryDirectory() as tmp:
             wav, m4a = os.path.join(tmp, 'x.wav'), os.path.join(tmp, 'x.m4a')
             sf.write(wav, y.astype(np.float32), SR, subtype='FLOAT')
@@ -107,4 +114,9 @@ def main(apply):
 
 
 if __name__ == '__main__':
-    main('--apply' in sys.argv)
+    jobs = {}
+    for arg in sys.argv[1:]:
+        mp3, src = arg.split('=', 1)
+        src, _, start = src.partition('@')
+        jobs[os.path.normpath(os.path.join(ROOT, mp3))] = (src, float(start or 0))
+    main(jobs)
