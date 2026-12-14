@@ -29,11 +29,11 @@ function migrateV1(s) { // v1 kept one record per practice: paw:<id> = {startAt,
 }
 // fields this version doesn't know (written by a newer version) are kept as they are, so going back and forth between
 // versions loses nothing; known fields are checked and fall back to their defaults; a change of meaning gets a new SV and a migration
-function keepUnknown(s) { const known = ['v', 'script', 'caps', 'view', 'wview', 'awake', 'prate', 'rspeed', 'rmode', 'upd', 'sitImg', 'cn', 'cgoal', 'cpat', 'tab', 'favs', 'counts', 'hd', 'seqs']; return Object.fromEntries(Object.entries(s).filter(([k, v]) => !known.includes(k) && /^[a-z]\w{0,30}$/i.test(k) && JSON.stringify(v).length < 20000)) }
+function keepUnknown(s) { const known = ['v', 'script', 'caps', 'view', 'wview', 'awake', 'prate', 'rspeed', 'rmode', 'upd', 'sitImg', 'tview', 'cn', 'cgoal', 'cpat', 'tab', 'favs', 'counts', 'hd', 'seqs']; return Object.fromEntries(Object.entries(s).filter(([k, v]) => !known.includes(k) && /^[a-z]\w{0,30}$/i.test(k) && JSON.stringify(v).length < 20000)) }
 function normG(s) {
   const counts = {};
   if (s.counts && typeof s.counts === 'object') for (const [p, c] of Object.entries(s.counts)) if (c && typeof c === 'object') counts[p] = { ...c };
-  return { ...keepUnknown(s), v: SV, script: s.script === 's' ? 's' : 't', caps: true, view: s.view === 'img' ? 'img' : 'cap', wview: ['cap', 'img'].includes(s.wview) ? s.wview : 'both', awake: s.awake !== false, prate: +s.prate >= PMIN && +s.prate <= PMAX ? Math.round(+s.prate / PSTEP) * PSTEP : 1, rspeed: Math.max(60, Math.min(360, +s.rspeed || 150)), rmode: s.rmode === 'plain' ? 'plain' : 'guide', upd: typeof s.upd === 'boolean' ? s.upd : null, sitImg: typeof s.sitImg === 'string' ? s.sitImg : '',
+  return { ...keepUnknown(s), v: SV, script: s.script === 's' ? 's' : 't', caps: true, view: s.view === 'img' ? 'img' : 'cap', wview: ['cap', 'img'].includes(s.wview) ? s.wview : 'both', awake: s.awake !== false, prate: +s.prate >= PMIN && +s.prate <= PMAX ? Math.round(+s.prate / PSTEP) * PSTEP : 1, rspeed: Math.max(60, Math.min(360, +s.rspeed || 150)), rmode: s.rmode === 'plain' ? 'plain' : 'guide', tview: s.tview === 'read' ? 'read' : 'cap', upd: typeof s.upd === 'boolean' ? s.upd : null, sitImg: typeof s.sitImg === 'string' ? s.sitImg : '',
     // 計數: current count, round size, pattern
     cn: Math.max(0, s.cn | 0), cgoal: s.cgoal === 21 ? 21 : 108, cpat: typeof s.cpat === 'string' ? s.cpat : '', tab: TABS.includes(s.tab) ? s.tab : '',
     favs: Array.isArray(s.favs) ? [...new Set(s.favs.filter(x => typeof x === 'string'))] : [], counts,
@@ -403,8 +403,8 @@ const phrases = l => l.match(/[，。、！？；：」）]+\s*|\s+|[^，。、�
 const toks = l => l.match(/\{[a-z]+\}|[A-Za-z]+|[\s\S]/gu) || [];
 const syl = w => /^\{[a-z]+\}$/.test(w) ? `<u class="syl" style="--g:url(img/syl/${w.slice(1, -1)}.png)" role="img" aria-label="${w.slice(1, -1)}"></u>` : '';
 const tokHtml = (l, cell) => toks(l).map(w => syl(w) || cell(w)).join('');
-// a line written {fig:name} in a text is a visualization diagram, img/viz/name.jpg: a small picture, tap to enlarge
-const fig = l => { const m = /^\{fig:([\w-]+)\}$/.exec(l.trim()); return m ? `<button class="viz" data-viz="${m[1]}" aria-label="放大觀想示意圖"><img src="img/viz/${m[1]}.jpg" alt="觀想示意圖" loading="lazy"></button>` : '' };
+// a line written {fig:name} in a text is a visualization picture, img/viz/name.jpg: folded by default, tap to open, tap the picture to enlarge
+const fig = l => { const m = /^\{fig:([\w-]+)\}$/.exec(l.trim()); return m ? `<details class="vizd"><summary>觀想示意圖</summary><button class="viz" data-viz="${m[1]}" aria-label="放大觀想示意圖"><img src="img/viz/${m[1]}.jpg" alt="觀想示意圖" loading="lazy"></button></details>` : '' };
 const vhtml = (l, cell) => phrases(l).map(p => `<em class="vp">${tokHtml(p, cell)}</em>`).join('<wbr>'); // <wbr>: a line may wrap between phrases, never inside one
 // split words into the fewest lines of about max characters each, as even as possible (a Latin syllable counts as one)
 function wgroups(w, max) {
@@ -1098,7 +1098,7 @@ async function player(id) {
   M.order = M.sections.map((s, i) => i).filter(i => playable(i));
   pruneToManifest();
   $('ptitle').textContent = M.title; $('psub').textContent = M.subtitle || ''; document.title = M.title;
-  $('pedit').hidden = !isSeq;
+  $('pedit').hidden = !isSeq; $('pview').hidden = !M.text;
   if (isSeq) { const own = M.seq.id.startsWith('u'); $('pedit').textContent = own ? '編輯' : '複製並編輯'; $('pedit').dataset.tip = own ? '編輯這個儀軌' : '內建儀軌不能直接修改，複製一份成為我的儀軌' }
   ui(); idleView();
   // back from a reading step (完成, ← 返回 or the browser's back): show that step in 順序 and get ready to go on after it
@@ -1205,7 +1205,7 @@ function page(id) {
 }
 async function openPractice(id) {
   if (id === 'about' || id === 'settings') return page(id);
-  if (!id.startsWith('seq:')) { await loadList(); const p = LIST.find(x => x.id === id); if (id.includes('~')) return reader(id) }
+  if (!id.startsWith('seq:')) { await loadList(); const p = LIST.find(x => x.id === id); if (id.includes('~') || (p && p.kind === 'text' && G.tview === 'read' && SY.role !== 'fol')) return reader(id) } // 共修 followers stay in the caption screen
   return player(id);
 }
 // ---------- reading practices (text only): guided reading + chant counter ----------
@@ -1335,7 +1335,7 @@ $('rdoc').addEventListener('click', e => {
   const t = e.target.closest('.tally');
   if (t) { const si = +t.dataset.t, s = rsecs()[si], n = (R.tally[si] || 0) >= s.count ? 0 : (R.tally[si] || 0) + 1; try { navigator.vibrate && navigator.vibrate(12) } catch (x) {} rtally(si, n); return }
   if (G.rmode !== 'guide') return;
-  const l = e.target.closest('.rl'), sec = e.target.closest('.rs'); if (!sec) return;
+  const l = e.target.closest('.rl'), sec = e.target.closest('.rs'); if (!sec || e.target.closest('.vizd')) return;
   R.on = true; rgoto(+sec.dataset.s, l ? +l.dataset.l : 0);
 });
 function rmodeUI() {
@@ -1366,7 +1366,7 @@ async function reader(id) {
   try { R.ret = JSON.parse(sessionStorage.getItem('paw:ret') || 'null') } catch (e) { R.ret = null }
   $('rret').hidden = !R.ret; if (R.ret) $('rretb').textContent = `完成，回到「${R.ret.title}」›`;
   $('rtitle').textContent = R.M.title || p.title; $('rsub').textContent = R.M.subtitle || ''; document.title = R.M.title || p.title;
-  showNotes($('rnotes'), [base]); $('rstar').hidden = !!rng;
+  showNotes($('rnotes'), [base]); $('rstar').hidden = !!rng; $('rview').hidden = !!rng || p.kind !== 'text';
   { const k = imgOf(id); $('rart').hidden = !k; if (k) { $('rart').innerHTML = `<img src="img/thangka/${k}-h.jpg" alt="">`; loadArt().then(A => { const n = (A[k] || {}).name; if (n && R.id === id) { $('rart').dataset.tip = n; $('rart').setAttribute('aria-label', n) } }) } }
   rstarUI(); rrender(); rmodeUI(); if (G.rmode === 'guide') rmark(); rbtns();
 }
@@ -1379,6 +1379,10 @@ function route() {
 $('infob').onclick = () => { location.hash = 'about' };
 $('setb').onclick = () => { location.hash = 'settings' };
 $('back').onclick = () => { location.hash = !$('editor').hidden ? 'seq:' + EID : !$('reader').hidden && R.ret ? R.ret.seq : '' };
+// a text-only practice: the caption screen (one section per step) or the whole text to browse; the choice is remembered
+const setTview = v => { G.tview = v; saveG(); route() };
+$('pview').onclick = () => setTview('read');
+$('rview').onclick = () => setTview('cap');
 $('go').onclick = go;
 $('prev').onclick = prev;
 $('next').onclick = next;
