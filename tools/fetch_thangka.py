@@ -5,7 +5,7 @@ import json, os, sys, time, urllib.parse, urllib.request
 dest = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser('~/mantra_paw/thangka_src')
 src = json.load(open(os.path.join(os.path.dirname(__file__), 'thangka_sources.json')))
 os.makedirs(dest, exist_ok=True)
-UA = {'User-Agent': 'sutra-pwa-image-fetch/1.0 (https://github.com/palooza/sutra)'}
+UA = {'User-Agent': 'sutra-pwa-image-fetch/1.0'}
 for key, s in src.items():
     out = f'{dest}/{key}.jpg'
     if os.path.exists(out): continue

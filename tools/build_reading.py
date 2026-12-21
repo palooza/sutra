@@ -3,9 +3,7 @@ Usage: python3 tools/build_reading.py <texts dir>   (writes data/<id>/manifest.j
 import json, os, re, sys
 root = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 src = sys.argv[1] if len(sys.argv) > 1 else os.path.expanduser('~/mantra_paw/texts')
-ITEMS = [('longwang-shizi', 'rituals/longwang-shizi-ruliu.txt', '龍王食子甘露乳流', '閱讀・持咒計數'),
-         ('longwang-tancheng', 'rituals/longwang-tancheng.txt', '龍王壇城儀軌', '閱讀・持咒計數')]
-IMG = {'longwang-shizi': 'longwang', 'longwang-tancheng': 'longwang'}
+ITEMS = json.load(open(os.path.join(root, 'tools/readings.json'), encoding='utf-8'))  # this app's texts: id, file (under the texts dir), title, subtitle, img?
 def parse(path):
     secs, cur = [], None
     for line in open(path, encoding='utf-8'):
@@ -17,7 +15,7 @@ def parse(path):
                 n = 1
                 mm = re.search(r'\s*[×x]\s*(\d+)\s*$', label)
                 if mm: n = int(mm.group(1)); label = label[:mm.start()].strip()
-                elif k == 'chant': n = 3  # Hoshun: a mantra with no explicit × N is recited 3 times
+                elif k == 'chant': n = 3  # a mantra with no explicit × N is recited 3 times
                 cur = {'kind': k, 'label': label or ('提示' if k == 'note' else ''), 'text': '', 'count': n}
                 secs.append(cur)
             else: cur = None
@@ -30,12 +28,13 @@ def parse(path):
     return [s for s in secs if s['text']]
 if __name__ == '__main__':
     plist = json.load(open(os.path.join(root, 'practices.json'), encoding='utf-8'))
-    for pid, rel, title, sub in ITEMS:
-        secs = parse(os.path.join(src, rel))
+    for it in ITEMS:
+        pid, title, sub = it['id'], it['title'], it['subtitle']
+        secs = parse(os.path.join(src, it['file']))
         os.makedirs(os.path.join(root, 'data', pid), exist_ok=True)
         json.dump({'id': pid, 'title': title, 'subtitle': sub, 'kind': 'text', 'sections': secs},
                   open(os.path.join(root, 'data', pid, 'manifest.json'), 'w', encoding='utf-8'), ensure_ascii=False, indent=0)
-        entry = {'id': pid, 'title': title, 'subtitle': sub, 'kind': 'text', 'files': ['manifest.json'], 'img': IMG[pid]}
+        entry = {'id': pid, 'title': title, 'subtitle': sub, 'kind': 'text', 'files': ['manifest.json'], **({'img': it['img']} if it.get('img') else {})}
         at = next((i for i, p in enumerate(plist) if p['id'] == pid), None)
         if at is None: plist.append(entry)
         else: plist[at] = {**plist[at], **entry}  # keep its place and other fields (tab, cat)

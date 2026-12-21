@@ -12,7 +12,7 @@ npx wrangler login   # once: opens the browser to sign in to Cloudflare
 npx wrangler deploy  # prints the address, e.g. https://sutra-sync.<your-subdomain>.workers.dev
 ```
 
-Then put that address in `SYNC_DEFAULT` in `app.js` (共修 section). Until it is set, the 共修 button is hidden.
+Then put that address in `syncServer` in `app.config.js`. Until it is set, the 共修 button is hidden.
 To try another server without a release, open the app once with `?sync=<address>` (`?sync=` clears it).
 
 ## Local test

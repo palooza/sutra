@@ -1,0 +1,17 @@
+# The shared code: files copied from this repo into every app made with tools/new_app.py, and copied again by
+# tools/new_app.py --update. Everything not listed here belongs to one app (app.config.js, practices, audio, images, icons, texts, README).
+.nojekyll
+.gitignore
+.github/workflows/assets.yml
+DEVELOPER.md
+TEMPLATE.md
+engine.txt
+index.html
+app.js
+counter.js
+sw.js
+lib/*.js
+sounds/*.mp3
+tools/*.py
+tools/templates/*.html
+tools/align/*

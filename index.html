@@ -2,6 +2,7 @@
 <html lang="zh-Hant">
 <head>
 <meta charset="utf-8">
+<!--app:head-->
 <meta name="google-site-verification" content="bntafLexEppBeGXgK1S8Ef1hgbHNpxx_wAUYUXsgRAw" />
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>蘭老師持誦</title>
@@ -12,12 +13,13 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <link rel="icon" href="icons/icon-192.png">
+<!--/app:head-->
 <style>
-:root{color-scheme:dark;--bg:#151a33;--ink:#f3eee2;--dim:#bfc3d6;--gold:#e7a92f;--gold2:#f6cf6b;--line:#2e3560;--card:#fbf7ee;--cink:#2a2233;
+:root{color-scheme:dark;--bg:#151a33;--ink:#f3eee2;--dim:#bfc3d6;--gold:#e7a92f;--gold2:#f6cf6b;--line:#2e3560;--glow:#2b3468;--card:#fbf7ee;--cink:#2a2233;
 --serif:"Noto Serif TC","Songti TC","STSong","Source Han Serif TC",serif;--kai:"Kaiti TC","STKaiti","BiauKai","DFKai-SB","KaiTi","TW-Kai",var(--serif);--sans:"PingFang TC","Noto Sans TC","Microsoft JhengHei",system-ui,sans-serif}
 *{box-sizing:border-box;min-width:0}
 html,body{background:var(--bg)}
-body{margin:0;color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip;min-height:100vh;background:radial-gradient(120% 70% at 50% -10%,#2b3468 0%,var(--bg) 60%) fixed;
+body{margin:0;color:var(--ink);font:16px/1.55 var(--sans);overflow-x:clip;min-height:100vh;background:radial-gradient(120% 70% at 50% -10%,var(--glow) 0%,var(--bg) 60%) fixed;
  padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
 main{max-width:820px;margin:0 auto;padding:clamp(18px,4vw,40px) max(5vw,16px) 56px}
 h1{font:700 clamp(28px,6vw,42px)/1.1 var(--serif);margin:0 0 4px;letter-spacing:.04em}
@@ -405,8 +407,8 @@ li.read .no{text-align:center}
     <span class="lang" role="group" aria-label="文字"><button data-sc="t" aria-pressed="true">繁</button><button data-sc="s" aria-pressed="false">简</button></span>
   </div>
   <section id="home">
-    <h1>蘭老師持誦</h1>
-    <p class="sub">咒語與儀軌練習</p>
+    <h1><!--app:name-->蘭老師持誦<!--/app:name--></h1>
+    <p class="sub"><!--app:tagline-->咒語與儀軌練習<!--/app:tagline--></p>
     <div class="pane" id="p-fav" hidden>
       <ol class="lib" id="favs"></ol>
       <p class="empty" id="favEmpty">還沒有常用的練習。到「練習」點 ☆ 加入。</p>
@@ -464,16 +466,16 @@ li.read .no{text-align:center}
     <h1>說明</h1>
     <p class="sub">版本 <b id="appver"></b></p>
     <h2>關於</h2>
-    <p>蘭老師的咒語與儀軌練習：聽錄音跟著念，字幕逐字上色；只有文字的儀軌可以引導閱讀並計數。可以分享給別人（傳網址，用瀏覽器打開後「加入主畫面」）。</p>
-    <p>你的遍數和各項設定只存在這支手機上。常用和我的儀軌也一樣，除非你在 ⚙ 設定登入雲端同步。</p>
+    <p><!--app:about-->蘭老師的咒語與儀軌練習：聽錄音跟著念，字幕逐字上色；只有文字的儀軌可以引導閱讀並計數。可以分享給別人（傳網址，用瀏覽器打開後「加入主畫面」）。<!--/app:about--></p>
+    <p>你的遍數和各項設定只存在這支手機上。常用和我的儀軌也一樣<span id="cloudmore">，除非你在 ⚙ 設定登入雲端同步</span>。</p>
     <h2>使用說明</h2>
     <ul class="guide">
       <li><b>常用</b>：在「練習」點 ☆ 加入；按住 ≡ 拖動調整順序。</li>
       <li><b>練習</b>：點任一段就從那裡開始播放。持咒段落可以改遍數，錄音裡最後一遍（帶結尾）一定放在最後，其餘依序重複。</li>
-      <li><b>儀軌</b>：把幾個練習串成一套。內建儀軌可以「複製並編輯」成自己的。播放到閱讀的部分會暫停，讀完按「回到儀軌」接著播放。</li>
+      <li data-tab="seq"><b>儀軌</b>：把幾個練習串成一套。內建儀軌可以「複製並編輯」成自己的。播放到閱讀的部分會暫停，讀完按「回到儀軌」接著播放。</li>
       <li><b>閱讀</b>：「引導閱讀」依你設定的速度逐字上色、自動捲動；遇到觀想或提示會停下。持咒 7 遍以上會出現計數器，點螢幕任意處計數一遍。也可以改成「自行閱讀」。</li>
-      <li><b>藏曆</b>：顯示今天的藏曆日期、龍王日和節日，點日期看詳細。</li>
-      <li><b>計數</b>：點畫面任意處計數一遍，光點一圈下來會排成吉祥圖案（壇城、生命之花、吉祥結、金剛杵、法輪、蓮花、喜旋三角）。一圈可選 21 或 108；「圖案」可選每圈輪替，或固定一種圖案；歸零要連按兩下。</li>
+      <li data-tab="cal"><b>藏曆</b>：顯示今天的藏曆日期、龍王日和節日，點日期看詳細。</li>
+      <li data-tab="cnt"><b>計數</b>：點畫面任意處計數一遍，光點一圈下來會排成吉祥圖案（壇城、生命之花、吉祥結、金剛杵、法輪、蓮花、喜旋三角）。一圈可選 21 或 108；「圖案」可選每圈輪替，或固定一種圖案；歸零要連按兩下。</li>
       <li><b>播放</b>：鎖定螢幕後仍會繼續播放，可在鎖定畫面暫停或切換段落。電腦上可用鍵盤：空白鍵暫停／繼續，← → 上一段／下一段。</li>
       <li id="syncguide"><b>共修</b>：點右上角 <b>共修</b> 圖示 →「帶領共修」，可以自選 4 位數房間號（空白就自動產生；已有人使用時會改用另一個）。大家輸入房間號，或打開分享的連結加入。加入的手機會跟著帶領者同步播放：同一個練習或儀軌、同樣的遍數、略過和速度，暫停、跳段、打坐和閱讀也一起。帶領者結束共修時，大家會自動離開並暫停；帶領者斷線超過 3 分鐘，共修也會結束。加入時需要網路；只傳送播放狀態，不含個人資料，共修結束（或 3 小時後）就刪除。</li>
       <li><b>離線與更新</b>：右上角雲朵表示是否已全部下載；有新版本時會出現 ↻，點一下更新。更新不會清除你的設定。在 ⚙ 設定關掉「自動檢查更新」就會停在目前的版本，需要時再按「立即檢查」。</li>
@@ -571,6 +573,7 @@ li.read .no{text-align:center}
 <script src="lib/tibetan-date.js"></script>
 <script src="lib/tib-days.js"></script>
 <script src="version.js"></script>
+<script src="app.config.js"></script>
 <script src="counter.js"></script>
 <script src="app.js"></script>
 </body>

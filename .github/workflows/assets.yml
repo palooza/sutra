@@ -1,4 +1,4 @@
-name: assets.json up to date
+name: generated files up to date
 on: [push, pull_request]
 jobs:
   check:
@@ -6,3 +6,4 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - run: python3 tools/build_assets.py --check
+      - run: python3 tools/build_app.py --check

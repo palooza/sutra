@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="zh-Hant">
+<head>
+<meta charset="utf-8">
+{{#googleVerification}}<meta name="google-site-verification" content="{{googleVerification}}" />
+{{/googleVerification}}<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>隱私權政策 · {{name}}</title>
+<link rel="icon" href="icons/icon-192.png">
+<style>:root{color-scheme:dark}body{margin:0;background:{{colors.bg}};color:#f3eee2;font:16px/1.7 -apple-system,BlinkMacSystemFont,"PingFang TC","Noto Sans TC",sans-serif}main{max-width:680px;margin:0 auto;padding:32px 20px 60px}h1{font-size:26px;margin:0 0 4px}h2{font-size:18px;margin:28px 0 6px;color:{{colors.gold2}}}.en{color:#bfc3d6;font-size:14px}a{color:{{colors.gold2}}}img{border-radius:22%;vertical-align:middle}.go{display:inline-block;margin:18px 0;padding:10px 22px;border:1px solid {{colors.gold}};border-radius:999px;text-decoration:none}ul{padding-left:20px}</style>
+</head>
+<body><main>
+<h1>隱私權政策</h1>
+<p class="en">Privacy Policy · {{name}}{{#nameEn}} ({{nameEn}}){{/nameEn}} · 更新 Updated {{privacyUpdated}}</p>
+
+<h2>{{#cloud}}不登入時 · Without signing in{{/cloud}}{{^cloud}}你的資料 · Your data{{/cloud}}</h2>
+<p>你的常用、自己排的儀軌和各項設定都只存在你的裝置上，不會上傳。</p>
+<p class="en">Your favorites, your own rituals and your settings stay on your device and are never uploaded.</p>
+
+{{#cloud}}<h2>用 Google 登入時，我們收集什麼 · What we collect when you sign in with Google</h2>
+<ul>
+<li>你的 Google 帳號 Email，用來辨認你，並顯示你登入的是哪個帳號；</li>
+<li>你的「常用」清單和「我的儀軌」，用來在你的各台裝置之間同步。</li>
+</ul>
+<p class="en">Your Google account email, to identify you and show which account you are signed in with; and your favorites list and your own rituals, to keep them in sync across your devices.</p>
+<p>我們不會收到你的 Google 密碼，也不會讀取你其他的 Google 資料。我們不放廣告，也不追蹤你的使用情形。</p>
+<p class="en">We never receive your Google password and do not read any other Google data. There are no ads and no usage tracking.</p>
+
+<h2>存放與分享 · Storage and sharing</h2>
+<p>資料存放在 Cloudflare 的伺服器上，只用來同步。我們不會出售，也不會分享給任何人。</p>
+<p class="en">The data is stored on Cloudflare's servers and used only for syncing. We never sell it or share it with anyone.</p>
+
+<h2>刪除資料 · Deleting your data</h2>
+<p>資料會保留到你刪除為止。在 App 的 ⚙ 設定 → 雲端同步 按「刪除雲端資料」，伺服器上你的資料會立即全部刪除。「登出」只停止這台裝置的同步，不會刪除資料。</p>
+<p class="en">Your data is kept until you delete it. In the app, go to ⚙ Settings → 雲端同步 and tap 刪除雲端資料 (Delete cloud data): everything stored for your account is deleted at once. Signing out only stops syncing on that device; it does not delete anything.</p>
+
+{{/cloud}}{{#contact.url}}<h2>聯絡 · Contact</h2>
+<p>有任何問題，請聯絡 <a href="{{contact.url}}">{{contact.label}}</a>。</p>
+<p class="en">Questions: please contact <a href="{{contact.url}}">{{contact.label}}</a>.</p>{{/contact.url}}
+
+<p><a href="home.html">← {{name}}</a></p>
+</main></body>
+</html>

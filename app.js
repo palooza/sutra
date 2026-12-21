@@ -1,4 +1,5 @@
 {
+const APP = self.APP, ST = APP.store; // app.config.js; ST prefixes every storage key, so apps on one origin stay apart
 const $ = id => document.getElementById(id);
 const PUN = '，。、！？；：', XF = 0.04, PMIN = 0.5, PMAX = 2, PSTEP = 0.05;
 let LIST = [], RIT = [], M = null, PID = '', ctx = null, bufs = {}, nodes = [], tl = [], raf = 0, state = 'idle', tEnd = 0, lastKey = '', lastLine = -1;
@@ -7,7 +8,7 @@ let LIST = [], RIT = [], M = null, PID = '', ctx = null, bufs = {}, nodes = [], 
 // One versioned record in localStorage. Everything is keyed by stable practice / section ids,
 // chant counts are stored only when they differ from the recording, and anything that no longer
 // matches the current practices is dropped when it is loaded.
-const SKEY = 'paw:settings', SV = 2, TABS = ['fav', 'all', 'seq', 'cal', 'cnt'];
+const SKEY = ST + 'settings', SV = 2, TABS = APP.tabs;
 const G = loadG();
 function loadG() {
   let s = null;
@@ -19,10 +20,10 @@ function loadG() {
 function migrateV1(s) { // v1 kept one record per practice: paw:<id> = {startAt, caps, counts}
   const out = { ...s, v: 2, counts: {} };
   for (const k of Object.keys(localStorage)) {
-    if (!k.startsWith('paw:') || k === SKEY) continue;
+    if (!k.startsWith(ST) || k === SKEY) continue;
     let o = null; try { o = JSON.parse(localStorage.getItem(k)) } catch (e) {}
     if (!o || typeof o !== 'object' || !('counts' in o || 'startAt' in o || 'caps' in o)) continue; // not a v1 record (paw:syncurl, paw:cloud, paw:gauth…): leave it
-    if (o.counts) out.counts[k.slice(4)] = o.counts; if (o.caps === false) out.caps = false;
+    if (o.counts) out.counts[k.slice(ST.length)] = o.counts; if (o.caps === false) out.caps = false;
     try { localStorage.removeItem(k) } catch (e) {}
   }
   return out;
@@ -119,7 +120,7 @@ function setScript(sc) {
 const autoUpd = () => typeof G.upd === 'boolean' ? G.upd : !self.BUNDLED;
 let REG = null;
 function updPref(v) { // the service worker reads this before installing a new version
-  if ('caches' in window) return caches.open('prefs').then(c => c.put('autoupdate', new Response(v))).catch(() => {});
+  if ('caches' in window) return caches.open(APP.cache + 'prefs').then(c => c.put('autoupdate', new Response(v))).catch(() => {});
   return Promise.resolve();
 }
 // iOS Safari does not notice a changed version.js inside an unchanged sw.js, and GitHub Pages lets browsers
@@ -180,7 +181,7 @@ function installHint() {
 }
 
 // ---------- home: 常用 / 全部 / 藏曆 ----------
-const CATS = ['咒語・聖號', '修法']; // 練習 groups, in display order (practices.json "cat"; "tab": "seq" lists it under 儀軌 instead, "none" only inside 儀軌)
+const CATS = APP.cats; // 練習 groups, in display order (practices.json "cat"; "tab": "seq" lists it under 儀軌 instead, "none" only inside 儀軌)
 const card = p => `<a class="pc${p.seq ? ' sq' : ''}" href="#${p.id}"><span class="ic">${esc(p.seq ? '軌' : p.title[0])}${p.img ? `<img src="img/thangka/${p.img}-h.jpg" alt="" loading="lazy" onerror="this.remove()">` : ''}</span>
     <span><span class="t">${esc(p.title)}</span>${p.builtin ? '<span class="badge">內建</span>' : ''}${p.kind === 'text' ? '<span class="badge rd">閱讀</span>' : ''}<br><span class="s">${esc(p.subtitle)}</span></span><span class="go">›</span></a>`;
 const starBtn = p => `<button class="star" data-fav="${p.id}" aria-pressed="${isFav(p.id)}" aria-label="${isFav(p.id) ? '從常用移除' : '加入常用'}">${isFav(p.id) ? '★' : '☆'}</button>`;
@@ -194,12 +195,12 @@ async function loadList() {
 const seqById = id => RIT.find(r => r.id === id) || G.seqs.find(q => q.id === id) || (window.SYNCSEQ && SYNCSEQ.id === id ? SYNCSEQ : undefined); // SYNCSEQ: the 共修 leader's own ritual
 const seqInfo = q => { const n = q.items.filter(it => it.p).length, t = q.items.length - n; return n ? `${n} 個練習${t ? `・${t} 段尚無錄音（略過）` : ''}` : '還沒有內容' };
 async function home() {
-  try { sessionStorage.removeItem('paw:ret'); for (const k of Object.keys(sessionStorage)) if (k.startsWith('paw:skip:')) sessionStorage.removeItem(k) } catch (e) {}
+  try { sessionStorage.removeItem(ST + 'ret'); for (const k of Object.keys(sessionStorage)) if (k.startsWith(ST + 'skip:')) sessionStorage.removeItem(k) } catch (e) {}
   stopAll(); state = 'idle'; M = null;
   $('player').hidden = true; $('editor').hidden = true; $('reader').hidden = true; $('about').hidden = true; $('settings').hidden = true; $('home').hidden = false; $('back').hidden = true; rstop(); document.querySelector('main').classList.add('tabsOn');
   await loadList();
   renderHome(); installHint(); offlineStatus();
-  document.title = '蘭老師持誦';
+  document.title = APP.name;
 }
 function renderHome() {
   if (!G.tab) G.tab = G.favs.length ? 'fav' : 'all';
@@ -217,6 +218,7 @@ function renderHome() {
   $('seqs').innerHTML = RIT.map(sq).join('') + LIST.filter(p => p.tab === 'seq').map(p => `<li class="pcw">${card(p)}${starBtn(p)}</li>`).join('') + G.seqs.map(q => `<li class="pcw">${card(seqCard(q))}<button class="star del" data-del="${q.id}" aria-label="刪除「${esc(q.title)}」" data-tip="刪除"><svg width="18" height="18" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3.5 5.5h13M8 5.5V3.5h4v2M5.5 5.5l.8 11h7.4l.8-11M8.5 8.5v5M11.5 8.5v5"/></svg></button>${starBtn(seqCard(q))}</li>`).join('');
   if (tab === 'cal') calendar();
 }
+for (const el of document.querySelectorAll('#tabs [data-t], [data-tab]')) if (!TABS.includes(el.dataset.t || el.dataset.tab)) el.hidden = true; // tabs this app leaves out, and their help
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (b) { G.tab = b.dataset.t; saveG(); renderHome(); scrollTo(0, 0) } };
 $('home').addEventListener('click', e => {
   const d = e.target.closest('.del[data-del]');
@@ -475,13 +477,13 @@ const imgOf = pid => (LIST.find(p => p.id === String(pid).split('~')[0]) || {}).
 const WIDE = matchMedia('(min-width: 960px) and (orientation: landscape)');
 let artPid = '';
 // 打坐 shows a deity image of the person's choice (G.sitImg), never captions
-const SITART = '@sit', SITIMGS = ['shijia', 'guanyin', 'qianshou', 'wenshu', 'puxian', 'dizang', 'dashizhi', 'mile', 'xukongzang', 'zhunti', 'baidumu', 'lvdumu', 'amituo', 'yaoshi', 'lianshi', 'jingang-saduo', 'dari', 'pilu', 'baisangai', 'molizhi', 'boruo'];
-const sitImg = () => SITIMGS.includes(G.sitImg) ? G.sitImg : 'shijia';
+const SITART = '@sit', SITIMGS = APP.sitImages;
+const sitImg = () => SITIMGS.includes(G.sitImg) ? G.sitImg : SITIMGS[0];
 function setArt(pid) {
-  artPid = pid; const sit = pid === SITART; $('artpick').hidden = !sit;
+  artPid = pid; const sit = pid === SITART; $('artpick').hidden = !sit || !SITIMGS.length;
   const k = sit ? sitImg() : imgOf(pid), v = sit ? 'img' : WIDE.matches ? G.wview : G.view;
   const img = !!k && v !== 'cap', cap = !img || v === 'both', card = $('cap').closest('.card'), was = card.className;
-  $('art').hidden = !img; $('cap').parentNode.hidden = !cap; card.classList.toggle('split', img && cap);
+  $('viewmode').hidden = !k; $('art').hidden = !img; $('cap').parentNode.hidden = !cap; card.classList.toggle('split', img && cap);
   for (const b of $('viewmode').children) b.setAttribute('aria-pressed', String(b.dataset.v === 'img' ? img : cap));
   if (card.className !== was) recenter();
   if (k && $('art').dataset.k !== k) {
@@ -572,7 +574,7 @@ function outline() {
 // playable sections (text-only items are skipped)
 // 本次略過: in a ritual, any item or any section of an item can be skipped for now (kept for this browser session only, cleared on the next visit)
 let SKIP = new Set();
-const skipKey = () => 'paw:skip:' + PID;
+const skipKey = () => ST + 'skip:' + PID;
 function loadSkip() { SKIP = new Set(); if (!PID.startsWith('seq:')) return; try { SKIP = new Set(JSON.parse(sessionStorage.getItem(skipKey()) || '[]')) } catch (e) {} }
 const skipped = s => !!s && SKIP.size > 0 && ((s.gi != null && SKIP.has(String(s.gi))) || (s.group && SKIP.has(s.id))); // a whole ritual item (gi) or one of its sections (id)
 function toggleSkip(gi) {
@@ -707,7 +709,7 @@ function meta(cur) { // lock screen / notification: section, count, practice
   const tc = x => G.script === 's' ? toS(x) : x;
   navigator.mediaSession.metadata = new MediaMetadata({
     title: tc(s.label + (s.kind === 'chant' && !s.free ? `・${cur.n} / ${cur.N} 遍` : '')),
-    artist: tc(s.group ? `${s.group}・${M.title}` : M.title), album: tc('蘭老師持誦'),
+    artist: tc(s.group ? `${s.group}・${M.title}` : M.title), album: tc(APP.name),
     artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] });
   posState();
 }
@@ -786,7 +788,7 @@ function exitRead() {
 }
 function openRead(si) {
   const s = M.sections[si];
-  try { sessionStorage.setItem('paw:ret', JSON.stringify({ seq: PID, si, title: M.title })) } catch (e) {}
+  try { sessionStorage.setItem(ST + 'ret', JSON.stringify({ seq: PID, si, title: M.title })) } catch (e) {}
   location.hash = s.pid;
 }
 function stopAll() {
@@ -846,7 +848,7 @@ function startSit(si) {
   sitT = setInterval(sitTick, 500);
   if ('mediaSession' in navigator) {
     const tc = x => G.script === 's' ? toS(x) : x; lastMeta = '';
-    try { navigator.mediaSession.metadata = new MediaMetadata({ title: tc(`${s.label}・${min ? min + ' 分' : '不定時'}`), artist: tc(M.title), album: tc('蘭老師持誦'), artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] }) } catch (e) {}
+    try { navigator.mediaSession.metadata = new MediaMetadata({ title: tc(`${s.label}・${min ? min + ' 分' : '不定時'}`), artist: tc(M.title), album: tc(APP.name), artwork: [{ src: 'icons/icon-512.png', sizes: '512x512', type: 'image/png' }] }) } catch (e) {}
     const h = { play: () => {}, pause: () => {}, previoustrack: prev, nexttrack: () => endSit(), seekto: null };
     for (const [k, f] of Object.entries(h)) { try { navigator.mediaSession.setActionHandler(k, f) } catch (e) {} }
     navigator.mediaSession.playbackState = 'playing';
@@ -1094,7 +1096,7 @@ async function player(id) {
   if (isSeq) await loadList(); else loadList().catch(() => {});
   const hd = useHd(id);
   M = isSeq ? await seqManifest(id.slice(4), hd) : await practiceManifest(id, '', hd); M.hd = hd; M.text = !isSeq && M.kind === 'text';
-  loadSkip(); curSi = -1; try { OPEN = new Set(JSON.parse(sessionStorage.getItem('paw:skip:open:' + PID) || '[]')) } catch (e) { OPEN = new Set() }
+  loadSkip(); curSi = -1; try { OPEN = new Set(JSON.parse(sessionStorage.getItem(ST + 'skip:open:' + PID) || '[]')) } catch (e) { OPEN = new Set() }
   M.order = M.sections.map((s, i) => i).filter(i => playable(i));
   pruneToManifest();
   $('ptitle').textContent = M.title; $('psub').textContent = M.subtitle || ''; document.title = M.title;
@@ -1102,9 +1104,9 @@ async function player(id) {
   if (isSeq) { const own = M.seq.id.startsWith('u'); $('pedit').textContent = own ? '編輯' : '複製並編輯'; $('pedit').dataset.tip = own ? '編輯這個儀軌' : '內建儀軌不能直接修改，複製一份成為我的儀軌' }
   ui(); idleView();
   // back from a reading step (完成, ← 返回 or the browser's back): show that step in 順序 and get ready to go on after it
-  let ret = null; try { ret = JSON.parse(sessionStorage.getItem('paw:ret') || 'null') } catch (e) {}
+  let ret = null; try { ret = JSON.parse(sessionStorage.getItem(ST + 'ret') || 'null') } catch (e) {}
   if (ret && ret.seq === id) {
-    try { sessionStorage.removeItem('paw:ret') } catch (e) {}
+    try { sessionStorage.removeItem(ST + 'ret') } catch (e) {}
     pendingResume = { seq: id, si: ret.si };
     { const rs = M.sections[ret.si]; if (rs && rs.group && !OPEN.has(String(rs.gi))) { OPEN.add(String(rs.gi)); outline() } }
     const row = $('outline').querySelector(`[data-read="${ret.si}"]`);
@@ -1152,18 +1154,14 @@ async function editor(id) {
   renderEditor(); document.title = '編輯：' + q.title;
 }
 // 加入練習 is grouped in the usual order of a ritual: opening (發心・懺悔), 聖號, 心咒 (佛, then 菩薩, 佛母, 上師), 修法, then 迴向.
-// A practice not listed here falls into 心咒 or 修法 by its practices.json "cat", otherwise 其他 (before 迴向).
-const ECATS = [
-  ['發心・懺悔', ['siwuliang', 'chaodu-kaishi', 'chaodu-chanhui']],
-  ['聖號', ['amituo', 'yaoshi-shenghao', 'dizang-shenghao']],
-  ['心咒', ['dari', 'daguangming', 'yaoshi', 'jiefu-zhou', 'guanyin', 'liuzi-changdiao', 'wenshu', 'dizang', 'jingang-saduo', 'baisangai-xin', 'lvdumu', 'lianshi']],
-  ['修法', ['dabai-sangai', 'molizhi', 'longwang', 'longwang-shizi', 'longwang-tancheng', 'weisang', 'lianshi-qiju', 'yanmo-zan', 'puxian', 'dazuo']],
-  ['其他', []],
-  ['迴向', ['dazuo-huixiang', 'qianchu-huixiang', 'chaodu-huixiang']]];
+// A practice not listed there falls into the group with its practices.json "cat", otherwise 其他.
+// Groups come from app.config.js "editorGroups" ({name, ids, cat?}); without any, the practices.json "cat" groups are used.
+const EGROUPS = APP.editorGroups.length ? APP.editorGroups : [...APP.cats.map(c => ({ name: c, cat: c, ids: [] })), { name: '其他', ids: [] }];
 function ecats() {
-  const at = id => { for (const [c, ids] of ECATS) { const i = ids.indexOf(id); if (i >= 0) return [c, i] } return null };
-  const fb = p => p.cat === '咒語・聖號' ? '心咒' : p.cat === '修法' ? '修法' : '其他';
-  return ECATS.map(([c]) => [c, LIST.filter(p => (at(p.id) || [fb(p)])[0] === c).sort((a, b) => ((at(a.id) || [, 999])[1]) - ((at(b.id) || [, 999])[1]))]).filter(([, ps]) => ps.length);
+  const other = EGROUPS.find(g => g.name === '其他') || EGROUPS[EGROUPS.length - 1];
+  const groupOf = p => EGROUPS.find(g => g.ids.includes(p.id)) || EGROUPS.find(g => g.cat && g.cat === p.cat) || other;
+  const at = (g, p) => (i => i < 0 ? 999 : i)(g.ids.indexOf(p.id));
+  return EGROUPS.map(g => [g.name, LIST.filter(p => groupOf(p) === g).sort((a, b) => at(g, a) - at(g, b))]).filter(([, ps]) => ps.length);
 }
 function renderEditor() {
   const q = editing(); if (!q) return;
@@ -1363,7 +1361,7 @@ async function reader(id) {
   R.M = await (await fetch(`data/${base}/manifest.json`)).json();
   if (rng) { const [a, b] = rng.split('-').map(Number); R.M.sections = R.M.sections.slice(a, b + 1).filter(s => !s.file); R.M.subtitle = '' }
   if (R.id !== id) return;
-  try { R.ret = JSON.parse(sessionStorage.getItem('paw:ret') || 'null') } catch (e) { R.ret = null }
+  try { R.ret = JSON.parse(sessionStorage.getItem(ST + 'ret') || 'null') } catch (e) { R.ret = null }
   $('rret').hidden = !R.ret; if (R.ret) $('rretb').textContent = `完成，回到「${R.ret.title}」›`;
   $('rtitle').textContent = R.M.title || p.title; $('rsub').textContent = R.M.subtitle || ''; document.title = R.M.title || p.title;
   showNotes($('rnotes'), [base]); $('rstar').hidden = !!rng; $('rview').hidden = !!rng || p.kind !== 'text';
@@ -1390,7 +1388,7 @@ $('stop').onclick = () => { stopAll(); state = 'idle'; idleView() };
 $('outline').onclick = e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.skip) { toggleSkip(b.dataset.skip); return }
-  if (b.dataset.tog) { const k = b.dataset.tog; if (OPEN.has(k)) OPEN.delete(k); else OPEN.add(k); try { sessionStorage.setItem('paw:skip:open:' + PID, JSON.stringify([...OPEN])) } catch (e) {} outline(); return }
+  if (b.dataset.tog) { const k = b.dataset.tog; if (OPEN.has(k)) OPEN.delete(k); else OPEN.add(k); try { sessionStorage.setItem(ST + 'skip:open:' + PID, JSON.stringify([...OPEN])) } catch (e) {} outline(); return }
   if (b.dataset.read) { const si = +b.dataset.read; stopAll(); state = 'idle'; setBtns(); openRead(si); return }
   if (b.dataset.s) { playFrom(+b.dataset.s); scrollTo({ top: 0, behavior: 'smooth' }) }
   else if (b.dataset.p) setCount(b.dataset.c, +b.dataset.p);
@@ -1472,16 +1470,16 @@ if (G.script === 's') setScript('s');
 // Durable Object per room) on every change, plus a heartbeat; followers play the same recording locally and
 // follow it: same practice or ritual, skipped items, counts and speed, section and position, play and pause.
 // Times are exchanged in the server's clock (measured from each device), so a late joiner lands in the right place.
-// Set the server address here (or once with ?sync=<url> for testing).
-const SYNC_DEFAULT = 'https://sutra-sync.lanchisong.workers.dev';
+// The server address is "syncServer" in app.config.js (or, for testing, given once with ?sync=<url>).
+const SYNC_DEFAULT = APP.syncServer;
 const SYNC_URL = (() => {
   const q = new URLSearchParams(location.search).get('sync');
-  try { if (q != null) { if (q) localStorage.setItem('paw:syncurl', q); else localStorage.removeItem('paw:syncurl') } return (localStorage.getItem('paw:syncurl') || SYNC_DEFAULT).replace(/\/+$/, '') } catch (e) { return SYNC_DEFAULT }
+  try { if (q != null) { if (q) localStorage.setItem(ST + 'syncurl', q); else localStorage.removeItem(ST + 'syncurl') } return (localStorage.getItem(ST + 'syncurl') || SYNC_DEFAULT).replace(/\/+$/, '') } catch (e) { return SYNC_DEFAULT }
 })();
 const SY = { role: '', room: '', token: '', ws: null, n: 0, off: 0, tsamp: [], last: null, lastPid: '', retry: 0, poll: 0, keep: 0, sent: null, saved: null, busy: false, again: false, opened: false, status: '' };
 window.SYNCSEQ = null;
 const srvNow = () => Date.now() + SY.off;
-const syncStore = () => { try { if (SY.role) sessionStorage.setItem('paw:sync', JSON.stringify({ role: SY.role, room: SY.room, token: SY.token })); else sessionStorage.removeItem('paw:sync') } catch (e) {} };
+const syncStore = () => { try { if (SY.role) sessionStorage.setItem(ST + 'sync', JSON.stringify({ role: SY.role, room: SY.room, token: SY.token })); else sessionStorage.removeItem(ST + 'sync') } catch (e) {} };
 
 // ----- connection -----
 function syncConnect() {
@@ -1748,20 +1746,20 @@ document.addEventListener('keydown', e => { if (SY.role === 'fol' && !$('player'
 // a reload keeps the room: the leader reconnects; a follower taps 加入 once more (audio needs a tap)
 (() => {
   if (!SYNC_URL || self.BUNDLED) return;
-  let s = null; try { s = JSON.parse(sessionStorage.getItem('paw:sync') || 'null') } catch (e) {}
+  let s = null; try { s = JSON.parse(sessionStorage.getItem(ST + 'sync') || 'null') } catch (e) {}
   if (!s || !s.room) return;
   if (s.role === 'lead' && s.token) { Object.assign(SY, { role: 'lead', room: s.room, token: s.token }); syncConnect(); leadStart(); syncUI() }
-  else if (s.role === 'fol') { try { sessionStorage.removeItem('paw:sync') } catch (e) {} window.SYNC_JOIN = s.room; syncPrompt() }
+  else if (s.role === 'fol') { try { sessionStorage.removeItem(ST + 'sync') } catch (e) {} window.SYNC_JOIN = s.room; syncPrompt() }
 })();
 // ---------- 雲端同步 (beta): sign in with Google; 常用 and 我的儀軌 follow the person to every device ----------
 // The page goes to Google's own sign-in and comes back with a signed ID token (only openid + email). The sync server
 // (worker/src/prefs.js) checks it with Google's keys and gives this device its own session token. Only the two lists are
 // sent. paw:cloud keeps the token, the email, and per item when it last changed here, so the newest change wins.
 // only with the app's own server (a ?sync= test server never receives a sign-in), or on this computer for development
-const CLOUD_ON = !self.BUNDLED && (SYNC_URL === SYNC_DEFAULT || /^(localhost|127\.0\.0\.1)$/.test(location.hostname));
-const CK = 'paw:cloud';
+const CLOUD_ON = APP.cloud && !self.BUNDLED && (SYNC_URL === SYNC_DEFAULT || /^(localhost|127\.0\.0\.1)$/.test(location.hostname));
+const CK = ST + 'cloud';
 let CL = (() => { try { const c = JSON.parse(localStorage.getItem(CK)); return c && typeof c.tok === 'string' ? c : null } catch (e) { return null } })();
-let CID = (() => { try { return localStorage.getItem('paw:gcid') || '' } catch (e) { return '' } })(); // Google client id, as the server gives it
+let CID = (() => { try { return localStorage.getItem(ST + 'gcid') || '' } catch (e) { return '' } })(); // Google client id, as the server gives it
 let clMsg = '', clChain = 0, clBusy = false, clAgain = false, clTimer = 0, clDelArm = 0;
 const clSave = () => { try { if (CL) localStorage.setItem(CK, JSON.stringify(CL)); else localStorage.removeItem(CK) } catch (e) {} };
 const clPost = (path, body, keepalive) => fetch(SYNC_URL + path, { method: 'POST', cache: 'no-store', keepalive: !!keepalive, headers: { 'Content-Type': 'application/json', ...(CL ? { Authorization: 'Bearer ' + CL.tok } : {}) }, body: JSON.stringify(body || {}) });
@@ -1845,7 +1843,7 @@ async function clConfig() { // the server says whether sign-in is open, and with
   try {
     const r = await clPost('/auth/config');
     CID = r.ok ? String((await r.json()).client_id || '') : r.status === 404 ? '' : CID;
-    try { if (CID) localStorage.setItem('paw:gcid', CID); else localStorage.removeItem('paw:gcid') } catch (e) {}
+    try { if (CID) localStorage.setItem(ST + 'gcid', CID); else localStorage.removeItem(ST + 'gcid') } catch (e) {}
   } catch (e) {}
 }
 const clRnd = () => [...crypto.getRandomValues(new Uint8Array(24))].map(b => (b % 36).toString(36)).join('');
@@ -1853,7 +1851,7 @@ async function clSignIn() {
   if (!CID) await clConfig();
   if (!CID) { clMsg = '暫時無法登入，請稍後再試。'; return clUI() }
   const st = { nonce: clRnd(), state: clRnd(), at: Date.now() };
-  try { localStorage.setItem('paw:gauth', JSON.stringify(st)) } catch (e) {}
+  try { localStorage.setItem(ST + 'gauth', JSON.stringify(st)) } catch (e) {}
   location.href = 'https://accounts.google.com/o/oauth2/v2/auth?' + new URLSearchParams({ client_id: CID, redirect_uri: location.origin + location.pathname,
     response_type: 'id_token', scope: 'openid email', nonce: st.nonce, state: st.state, prompt: 'select_account' });
 }
@@ -1874,7 +1872,7 @@ async function clFinish(idt, nonce) {
   if (!/^#(.*&)?(id_token|error)=/.test(location.hash)) return;
   const q = new URLSearchParams(location.hash.slice(1));
   history.replaceState(null, '', location.pathname + location.search + '#settings');
-  let st = null; try { st = JSON.parse(localStorage.getItem('paw:gauth') || 'null'); localStorage.removeItem('paw:gauth') } catch (e) {}
+  let st = null; try { st = JSON.parse(localStorage.getItem(ST + 'gauth') || 'null'); localStorage.removeItem(ST + 'gauth') } catch (e) {}
   const ok = CLOUD_ON && st && typeof st.state === 'string' && q.get('state') === st.state && Date.now() - st.at < 15 * 60e3;
   if (ok && q.get('id_token')) clFinish(q.get('id_token'), st.nonce);
   else if (q.get('error') !== 'access_denied') clMsg = '登入失敗，請再試一次。';
@@ -1894,7 +1892,7 @@ $('cldel').onclick = async () => {
   try { const r = await clPost('/account/delete'); if (!r.ok && r.status !== 401) throw 0; CL = null; clSave(); clMsg = '雲端資料已刪除。' } catch (e) { clMsg = '無法連線，請稍後再試。' }
   clUI();
 };
-$('cloudguide').hidden = !CLOUD_ON;
+$('cloudguide').hidden = $('cloudmore').hidden = !CLOUD_ON;
 if (CL && CLOUD_ON) setTimeout(clSync, 1500);
 // when it syncs: pull on open and whenever the app comes back to the screen; push 4 s after a change, at once when the
 // app goes to the background (keepalive: the request finishes even if the page is frozen), and right after sign-in

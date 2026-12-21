@@ -4,17 +4,19 @@
 // - large files (audio, images, sounds, icons) listed in assets.json with a content hash, in the 'media' cache,
 //   which survives updates: a file is downloaded again only when its hash changes. Entries are keyed
 //   '<path>?h=<hash>', so a running old version keeps its files until the new one takes over.
-importScripts('version.js');
-const VERSION = 'v' + self.APP_VERSION, MEDIA = 'media', HD = 'hd';
-const SHELL = ['./', 'index.html', 'version.js', 'app.js', 'counter.js', 'manifest.webmanifest', 'practices.json', 'rituals.json', 'notes.json', 'img/thangka.json', 't2s.js', 'lib/tibetan-date.js', 'lib/tib-days.js', 'assets.json'];
+// Cache names start with APP.cache (app.config.js), so apps on one origin keep apart; this worker only ever deletes its own.
+importScripts('version.js', 'app.config.js');
+const CP = self.APP.cache, VERSION = CP + 'v' + self.APP_VERSION, MEDIA = CP + 'media', HD = CP + 'hd', PREFS = CP + 'prefs';
+const isShell = k => k.startsWith(CP) && /^v\d/.test(k.slice(CP.length)); // a version's shell cache of this app
+const SHELL = ['./', 'index.html', 'version.js', 'app.config.js', 'app.js', 'counter.js', 'manifest.webmanifest', 'practices.json', 'rituals.json', 'notes.json', 'img/thangka.json', 't2s.js', 'lib/tibetan-date.js', 'lib/tib-days.js', 'assets.json'];
 const abs = p => new URL(p, self.registration.scope).href;
 const mkey = (p, h) => abs(p + '?h=' + h);
 const hex = async buf => [...new Uint8Array(await crypto.subtle.digest('SHA-256', buf))].map(b => b.toString(16).padStart(2, '0')).join('').slice(0, 12);
 self.addEventListener('install', e => {
   e.waitUntil((async () => {
     // auto-update off (set on the 說明 page): keep the installed version unless the user asked for this check
-    const pc = await caches.open('prefs'), pr = await pc.match('autoupdate'), pref = pr ? await pr.text() : '1';
-    if (pref === '0' && (await caches.keys()).some(k => /^v\d/.test(k) && k !== VERSION)) throw new Error('auto update off');
+    const pc = await caches.open(PREFS), pr = await pc.match('autoupdate'), pref = pr ? await pr.text() : '1';
+    if (pref === '0' && (await caches.keys()).some(k => isShell(k) && k !== VERSION)) throw new Error('auto update off');
     if (pref.startsWith('once:')) await pc.put('autoupdate', new Response(pref.slice(5))); // one manual check, then back to the setting
     // registered as sw.js?v=<version>: install only that version (a CDN edge may still serve the old version.js)
     const want = new URL(location.href).searchParams.get('v');
@@ -31,7 +33,7 @@ self.addEventListener('install', e => {
     // (before this cache existed) is reused when its content hash matches.
     const m = await caches.open(MEDIA), todo = [];
     for (const [p, h] of Object.entries(assets)) if (!await m.match(mkey(p, h))) todo.push([p, h]);
-    const old = (await caches.keys()).filter(k => /^v\d/.test(k) && k !== VERSION);
+    const old = (await caches.keys()).filter(k => isShell(k) && k !== VERSION);
     let i = 0;
     const work = async () => {
       while (i < todo.length) {
@@ -58,7 +60,7 @@ self.addEventListener('install', e => {
 const isHd = u => /\/data\/[^/]+\/[^/]+\.m4a$/.test(new URL(u).pathname);
 self.addEventListener('activate', e => {
   e.waitUntil((async () => {
-    for (const k of await caches.keys()) if (k !== VERSION && k !== 'prefs' && k !== HD && k !== MEDIA) await caches.delete(k);
+    for (const k of await caches.keys()) if (isShell(k) && k !== VERSION) await caches.delete(k);
     try {
       const c = await caches.open(VERSION);
       const assets = await (await c.match('assets.json')).json(), want = new Set(Object.entries(assets).map(([p, h]) => mkey(p, h)));
